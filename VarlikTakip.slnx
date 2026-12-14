@@ -1,0 +1,5 @@
+<Solution>
+  <Project Path="VarlikTakip.Data/VarlikTakip.Data.csproj" />
+  <Project Path="VarlikTakip.Service/VarlikTakip.Service.csproj" />
+  <Project Path="VarlikTakip.App/VarlikTakip.App.csproj" />
+</Solution>
