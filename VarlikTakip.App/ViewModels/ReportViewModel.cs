@@ -17,6 +17,8 @@ public sealed class ReportViewModel : ViewModelBase
 
     private DateOnly _month = new(DateTime.Today.Year, DateTime.Today.Month, 1);
     private MonthlyReport? _report;
+    private IReadOnlyList<TrendRow> _trend = [];
+    private IReadOnlyList<TrendRow> _trendRows = [];
     private string _summarySentence = string.Empty;
 
     public ReportViewModel(IPortfolioService portfolio)
@@ -43,7 +45,9 @@ public sealed class ReportViewModel : ViewModelBase
 
     public ObservableCollection<ReturnRow> ReturnLines { get; } = new();
 
-    public ObservableCollection<TrendRow> Trend { get; } = new();
+    public IReadOnlyList<TrendRow> Trend { get => _trend; private set => SetProperty(ref _trend, value); }
+
+    public IReadOnlyList<TrendRow> TrendRows { get => _trendRows; private set => SetProperty(ref _trendRows, value); }
 
     public string Title => DisplayNames.Month(_month.Year, _month.Month);
 
@@ -98,8 +102,10 @@ public sealed class ReportViewModel : ViewModelBase
             .Where(r => r.Asset.Kind is not (Data.Entities.Enums.AssetKind.Cash or Data.Entities.Enums.AssetKind.Bank) || Math.Round(r.Return, 2) != 0)
             .Select(r => new ReturnRow(r)));
 
-        var maxNetWorth = trend.Select(t => t.NetWorth).DefaultIfEmpty(0).Max();
-        DashboardViewModel.Replace(Trend, trend.Select(t => new TrendRow(t, maxNetWorth)));
+        var empty = trend.TakeWhile(t => t.NetWorth == 0 && t.Income == 0 && t.Expense == 0 && t.Returns == 0).Count();
+        var rows = trend.Select(t => new TrendRow(t)).ToList();
+        TrendRows = rows.Skip(empty).ToList();
+        Trend = rows.Skip(Math.Clamp(rows.Count - 6, 0, empty)).ToList();
 
         SummarySentence = BuildSentence(_report);
         RaiseAllChanged();

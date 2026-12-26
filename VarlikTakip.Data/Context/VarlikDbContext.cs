@@ -23,6 +23,10 @@ public class VarlikDbContext : DbContext
 
     public DbSet<RecurringTemplate> RecurringTemplates => Set<RecurringTemplate>();
 
+    public DbSet<WatchedStock> WatchedStocks => Set<WatchedStock>();
+
+    public DbSet<WatchItem> WatchItems => Set<WatchItem>();
+
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         base.OnModelCreating(modelBuilder);
@@ -73,6 +77,21 @@ public class VarlikDbContext : DbContext
         modelBuilder.Entity<Rate>(e =>
         {
             e.HasIndex(x => new { x.Unit, x.Date }).IsUnique();
+        });
+
+        modelBuilder.Entity<WatchedStock>(e =>
+        {
+            e.HasIndex(x => x.Code).IsUnique();
+        });
+
+        modelBuilder.Entity<WatchItem>(e =>
+        {
+            e.HasIndex(x => new { x.StockId, x.Source, x.ExternalId }).IsUnique();
+
+            e.HasOne(x => x.Stock)
+                .WithMany()
+                .HasForeignKey(x => x.StockId)
+                .OnDelete(DeleteBehavior.Cascade);
         });
     }
 }

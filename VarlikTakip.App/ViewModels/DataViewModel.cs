@@ -12,7 +12,7 @@ namespace VarlikTakip.App.ViewModels;
 /// <summary>
 /// Yedek klasöründeki dosya.
 /// </summary>
-public sealed record BackupFileRow(string Path, string Name, string DateText, string SizeText);
+public sealed record BackupFileRow(string Path, string Name, string DateText, string SizeText, DateTime Date, long Size);
 
 /// <summary>
 /// Veri sekmesi: veri dosyasının yeri, yedek alma, geri yükleme ve CSV dışa aktarma.
@@ -76,7 +76,9 @@ public sealed class DataViewModel : ViewModelBase
             f.FullName,
             f.Name,
             f.LastWriteTime.ToString("dd.MM.yyyy HH:mm", DisplayNames.Culture),
-            (f.Length / 1024.0).ToString("N0", DisplayNames.Culture) + " KB")));
+            (f.Length / 1024.0).ToString("N0", DisplayNames.Culture) + " KB",
+            f.LastWriteTime,
+            f.Length)));
 
         return Task.CompletedTask;
     }

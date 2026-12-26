@@ -63,6 +63,29 @@ public sealed class Ledger
     }
 
     /// <summary>
+    /// İlk hareketten <paramref name="until"/> gününe kadar her gün sonundaki toplam varlık. Hareketler tek geçişte oynatılır.
+    /// </summary>
+    public List<NetWorthPoint> NetWorthSeries(DateOnly until)
+    {
+        var series = new List<NetWorthPoint>();
+        if (_movements.Count == 0)
+            return series;
+
+        var positions = _assets.Keys.ToDictionary(id => id, _ => new Position());
+        var next = 0;
+
+        for (var date = _movements[0].Date; date <= until; date = date.AddDays(1))
+        {
+            for (; next < _movements.Count && _movements[next].Date <= date; next++)
+                Apply(_movements[next], positions, null);
+
+            series.Add(new NetWorthPoint(date, positions.Sum(p => ValueTry(_assets[p.Key], p.Value, date))));
+        }
+
+        return series;
+    }
+
+    /// <summary>
     /// Hareketin TL karşılığı. Transferde TL tarafı varsa gerçekten ödenen/alınan TL esas alınır.
     /// </summary>
     public decimal MovementValueTry(Movement m)
@@ -142,65 +165,98 @@ public sealed class Ledger
 
     private Asset? Asset(int? id) => id is int i && _assets.TryGetValue(i, out var a) ? a : null;
 
-    private Dictionary<int, Position> Replay(DateOnly until, Dictionary<int, decimal>? deltas)
+    /// <summary>
+    /// Varlığın verilen hareketten hemen önceki miktarı. Yeni hareket için <paramref name="movementId"/> boş bırakılır; gün sonu miktarı döner.
+    /// </summary>
+    public decimal QuantityBefore(int assetId, DateOnly date, int? movementId = null)
+        => Replay(date, null, movementId ?? int.MaxValue).GetValueOrDefault(assetId)?.Quantity ?? 0;
+
+    private Dictionary<int, Position> Replay(DateOnly until, Dictionary<int, decimal>? deltas, int beforeId = int.MaxValue)
     {
         var positions = _assets.Keys.ToDictionary(id => id, _ => new Position());
 
         foreach (var m in _movements)
         {
-            if (m.Date > until)
+            if (m.Date > until || (m.Date == until && beforeId != int.MaxValue && m.Id >= beforeId))
                 break;
 
-            var source = m.SourceAssetId is int s ? positions.GetValueOrDefault(s) : null;
-            var target = m.TargetAssetId is int t ? positions.GetValueOrDefault(t) : null;
-
-            switch (m.Type)
-            {
-                case MovementType.Opening:
-                case MovementType.Income:
-                    if (target is not null)
-                        AddIn(target, m.Amount, m.CostTry ?? MovementValueSafe(m));
-                    break;
-
-                case MovementType.Expense:
-                    if (source is not null)
-                        TakeOut(source, m.Amount);
-                    break;
-
-                case MovementType.Transfer:
-                    if (source is not null)
-                        TakeOut(source, m.Amount + (m.Fee ?? 0));
-                    if (target is not null)
-                        AddIn(target, m.TargetAmount ?? m.Amount, MovementValueSafe(m));
-                    break;
-
-                case MovementType.Revaluation:
-                    if (target is not null)
-                    {
-                        if (deltas is not null)
-                            deltas[m.Id] = m.Amount - target.Quantity;
-                        target.Quantity = m.Amount;
-                    }
-                    break;
-            }
+            Apply(m, positions, deltas);
         }
 
         return positions;
     }
+
+    private void Apply(Movement m, Dictionary<int, Position> positions, Dictionary<int, decimal>? deltas)
+    {
+        var source = m.SourceAssetId is int s ? positions.GetValueOrDefault(s) : null;
+        var target = m.TargetAssetId is int t ? positions.GetValueOrDefault(t) : null;
+
+        switch (m.Type)
+        {
+            case MovementType.Opening:
+            case MovementType.Income:
+                if (target is not null)
+                    AddIn(target, m.Amount, m.CostTry ?? MovementValueSafe(m));
+                break;
+
+            case MovementType.Expense:
+                if (source is not null)
+                    TakeOut(source, m.Amount);
+                break;
+
+            case MovementType.Transfer:
+                var cost = MovementValueSafe(m);
+                if (source is not null)
+                {
+                    var total = m.Amount + (m.Fee ?? 0);
+                    var covered = source.Quantity > 0 ? Math.Min(source.Quantity / total, 1m) : 0m;
+                    var removed = TakeOut(source, total);
+                    if (CarriesCost(m))
+                        cost = Math.Round(removed * m.Amount / total + (1 - covered) * cost, 6);
+                }
+
+                if (target is not null)
+                    AddIn(target, m.TargetAmount ?? m.Amount, cost);
+                break;
+
+            case MovementType.Revaluation:
+                if (target is not null)
+                {
+                    if (deltas is not null)
+                        deltas[m.Id] = m.Amount - target.Quantity;
+                    target.Quantity = m.Amount;
+                }
+                break;
+        }
+    }
+
+    /// <summary>
+    /// Aynı döviz/altın yer değiştiriyorsa alış maliyeti de onunla taşınır (evdeki dolar bankaya yatırılınca kâr sıfırlanmaz).
+    /// </summary>
+    private bool CarriesCost(Movement m)
+        => Asset(m.SourceAssetId)?.Unit is AssetUnit unit && unit != AssetUnit.Try && Asset(m.TargetAssetId)?.Unit == unit;
 
     private decimal MovementValueSafe(Movement m)
         => m.Type == MovementType.Revaluation ? 0 : MovementValueTry(m);
 
     private static void AddIn(Position position, decimal quantity, decimal costTry)
     {
+        if (position.Quantity < 0 && quantity > 0)
+            costTry *= Math.Max(position.Quantity + quantity, 0) / quantity;
+
         position.Quantity += quantity;
         position.CostTry += costTry;
     }
 
-    private static void TakeOut(Position position, decimal quantity)
+    /// <summary>
+    /// Miktarı düşer ve onunla birlikte çıkan maliyeti döner.
+    /// </summary>
+    private static decimal TakeOut(Position position, decimal quantity)
     {
         var ratio = position.Quantity > 0 ? Math.Min(quantity / position.Quantity, 1m) : 1m;
-        position.CostTry = Math.Round(position.CostTry - position.CostTry * ratio, 6);
+        var before = position.CostTry;
+        position.CostTry = Math.Round(before - before * ratio, 6);
         position.Quantity -= quantity;
+        return before - position.CostTry;
     }
 }

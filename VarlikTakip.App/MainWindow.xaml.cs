@@ -19,7 +19,7 @@ public partial class MainWindow : Window
         InitializeComponent();
         _viewModel = viewModel;
         DataContext = viewModel;
-        Loaded += async (_, _) => await _viewModel.StartAsync();
+        ContentRendered += async (_, _) => await _viewModel.StartAsync();
     }
 
     private void Grid_MouseDoubleClick(object sender, MouseButtonEventArgs e)

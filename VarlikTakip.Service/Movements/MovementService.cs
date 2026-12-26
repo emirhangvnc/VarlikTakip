@@ -21,6 +21,12 @@ public interface IMovementService
     Task SaveAsync(Movement movement, CancellationToken ct = default);
 
     /// <summary>
+    /// Aynı güne ait bir hareketi ya da onun parçalarını tek seferde kaydeder. Var olan hareket parçalanıyorsa
+    /// ilk parça onun yerine geçer, diğerleri hemen arkasına eklenir.
+    /// </summary>
+    Task SaveAsync(IReadOnlyList<Movement> parts, RevaluationOrder order, CancellationToken ct = default);
+
+    /// <summary>
     /// Hareketi kalıcı olarak siler.
     /// </summary>
     Task DeleteAsync(int id, CancellationToken ct = default);
@@ -47,54 +53,113 @@ public sealed class MovementService : IMovementService
             .ToListAsync(ct);
     }
 
-    public async Task SaveAsync(Movement movement, CancellationToken ct = default)
+    public Task SaveAsync(Movement movement, CancellationToken ct = default)
+        => SaveAsync([movement], RevaluationOrder.Keep, ct);
+
+    public async Task SaveAsync(IReadOnlyList<Movement> parts, RevaluationOrder order, CancellationToken ct = default)
     {
+        if (parts.Count == 0)
+            return;
+        if (parts.Any(p => p.Date != parts[0].Date))
+            throw new InvalidOperationException("Parçaların tarihi aynı olmalı.");
+
         await using var db = await _factory.CreateDbContextAsync(ct);
+        await using var tx = await db.Database.BeginTransactionAsync(ct);
 
         var assets = await db.Assets.AsNoTracking().ToDictionaryAsync(a => a.Id, ct);
-        Normalize(movement, assets);
+        var isNew = parts[0].Id == 0;
+        var saved = new List<Movement>();
 
-        if (movement.Id == 0)
+        foreach (var part in parts)
         {
-            db.Movements.Add(new Movement
+            Normalize(part, assets);
+
+            Movement entity;
+            if (part.Id == 0)
             {
-                Date = movement.Date,
-                Type = movement.Type,
-                SourceAssetId = movement.SourceAssetId,
-                TargetAssetId = movement.TargetAssetId,
-                Amount = movement.Amount,
-                TargetAmount = movement.TargetAmount,
-                CostTry = movement.CostTry,
-                Fee = movement.Fee,
-                CategoryId = movement.CategoryId,
-                TemplateId = movement.TemplateId,
-                Note = movement.Note,
-                CreatedAt = DateTime.Now
-            });
-        }
-        else
-        {
-            var existing = await db.Movements.FirstAsync(m => m.Id == movement.Id, ct);
-            existing.Date = movement.Date;
-            existing.Type = movement.Type;
-            existing.SourceAssetId = movement.SourceAssetId;
-            existing.TargetAssetId = movement.TargetAssetId;
-            existing.Amount = movement.Amount;
-            existing.TargetAmount = movement.TargetAmount;
-            existing.CostTry = movement.CostTry;
-            existing.Fee = movement.Fee;
-            existing.CategoryId = movement.CategoryId;
-            existing.TemplateId = movement.TemplateId;
-            existing.Note = movement.Note;
+                entity = new Movement { CreatedAt = DateTime.Now };
+                db.Movements.Add(entity);
+            }
+            else
+            {
+                entity = await db.Movements.FirstAsync(m => m.Id == part.Id, ct);
+            }
+
+            Copy(part, entity);
+            await db.SaveChangesAsync(ct);
+            saved.Add(entity);
         }
 
-        await db.SaveChangesAsync(ct);
+        await PlaceInDayAsync(db, saved, isNew, order, ct);
+        await tx.CommitAsync(ct);
     }
 
     public async Task DeleteAsync(int id, CancellationToken ct = default)
     {
         await using var db = await _factory.CreateDbContextAsync(ct);
         await db.Movements.Where(m => m.Id == id).ExecuteDeleteAsync(ct);
+    }
+
+    /// <summary>
+    /// Aynı günün hareketleri numara sırasıyla işlenir. Kaydedilenleri gün içindeki doğru yere koyar;
+    /// arkalarında kalması gereken hareketler aynı içerikle yeniden eklenerek yeni numara alır.
+    /// </summary>
+    private static async Task PlaceInDayAsync(VarlikDbContext db, List<Movement> saved, bool isNew, RevaluationOrder order, CancellationToken ct)
+    {
+        var date = saved[0].Date;
+        var savedIds = saved.Select(m => m.Id).ToHashSet();
+        var day = (await db.Movements.Where(m => m.Date == date).OrderBy(m => m.Id).ToListAsync(ct))
+            .Where(m => !savedIds.Contains(m.Id))
+            .ToList();
+
+        var index = isNew ? day.Count : day.Count(m => m.Id < saved[0].Id);
+
+        var touched = saved.SelectMany(m => new[] { m.SourceAssetId, m.TargetAssetId }).OfType<int>().ToHashSet();
+        var revaluations = day
+            .Select((m, i) => (Movement: m, Index: i))
+            .Where(x => x.Movement.Type == MovementType.Revaluation && x.Movement.TargetAssetId is int id && touched.Contains(id))
+            .GroupBy(x => x.Movement.TargetAssetId)
+            .Select(g => g.Max(x => x.Index))
+            .ToList();
+
+        if (revaluations.Count > 0 && order == RevaluationOrder.Before)
+            index = Math.Min(index, revaluations.Min());
+        else if (revaluations.Count > 0 && order == RevaluationOrder.After)
+            index = Math.Max(index, revaluations.Max() + 1);
+
+        day.InsertRange(index, saved);
+
+        var lastId = 0;
+        foreach (var movement in day)
+        {
+            if (movement.Id > lastId)
+            {
+                lastId = movement.Id;
+                continue;
+            }
+
+            var moved = new Movement { CreatedAt = movement.CreatedAt };
+            Copy(movement, moved);
+            db.Movements.Remove(movement);
+            db.Movements.Add(moved);
+            await db.SaveChangesAsync(ct);
+            lastId = moved.Id;
+        }
+    }
+
+    private static void Copy(Movement from, Movement to)
+    {
+        to.Date = from.Date;
+        to.Type = from.Type;
+        to.SourceAssetId = from.SourceAssetId;
+        to.TargetAssetId = from.TargetAssetId;
+        to.Amount = from.Amount;
+        to.TargetAmount = from.TargetAmount;
+        to.CostTry = from.CostTry;
+        to.Fee = from.Fee;
+        to.CategoryId = from.CategoryId;
+        to.TemplateId = from.TemplateId;
+        to.Note = from.Note;
     }
 
     /// <summary>

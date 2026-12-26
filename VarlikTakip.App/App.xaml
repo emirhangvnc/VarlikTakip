@@ -3,35 +3,6 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              ShutdownMode="OnMainWindowClose">
     <Application.Resources>
-        <ResourceDictionary>
-            <ResourceDictionary.MergedDictionaries>
-                <ResourceDictionary Source="Themes/Theme.xaml"/>
-            </ResourceDictionary.MergedDictionaries>
-            <BooleanToVisibilityConverter x:Key="BoolToVisibility"/>
-
-            <DataTemplate x:Key="CategoryLineTemplate">
-                <StackPanel Margin="0,5,0,7">
-                    <DockPanel>
-                        <TextBlock DockPanel.Dock="Right" Text="{Binding AmountText}" FontWeight="SemiBold"/>
-                        <TextBlock Text="{Binding Name}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
-                    </DockPanel>
-                    <Grid Height="7" Margin="0,5,0,4">
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="{Binding Fill}"/>
-                            <ColumnDefinition Width="{Binding Rest}"/>
-                        </Grid.ColumnDefinitions>
-                        <Border Grid.ColumnSpan="2" Background="{StaticResource BarTrack}" CornerRadius="3.5"/>
-                        <Border Background="{Binding BarBrush}" CornerRadius="3.5"/>
-                    </Grid>
-                    <DockPanel>
-                        <TextBlock DockPanel.Dock="Right" Text="{Binding RemainingText}" FontSize="11.5" Foreground="{Binding BarBrush}"/>
-                        <TextBlock FontSize="11.5" Foreground="{StaticResource TextMuted}">
-                            <Run Text="{Binding CountText, Mode=OneWay}"/>
-                            <Run Text="{Binding BudgetText, Mode=OneWay}"/>
-                        </TextBlock>
-                    </DockPanel>
-                </StackPanel>
-            </DataTemplate>
-        </ResourceDictionary>
+        <ResourceDictionary Source="Themes/Theme.xaml"/>
     </Application.Resources>
 </Application>

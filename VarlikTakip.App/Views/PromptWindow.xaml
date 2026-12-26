@@ -4,10 +4,10 @@
         Width="400" SizeToContent="Height" ResizeMode="NoResize"
         WindowStartupLocation="CenterOwner" ShowInTaskbar="False"
         Style="{StaticResource AppWindow}">
-    <StackPanel Margin="20">
-        <TextBlock x:Name="LabelText" Style="{StaticResource FieldLabel}" Margin="0,0,0,6"/>
+    <StackPanel Margin="24,18,24,20">
+        <TextBlock x:Name="LabelText" Style="{StaticResource FieldLabel}" Margin="0,0,0,6" TextWrapping="Wrap"/>
         <TextBox x:Name="ValueBox"/>
-        <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,16,0,0">
+        <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,24,0,0">
             <Button Content="Vazgeç" IsCancel="True" Margin="0,0,8,0" MinWidth="80"/>
             <Button Content="Tamam" IsDefault="True" Style="{StaticResource PrimaryButton}" MinWidth="80" Click="Ok_Click"/>
         </StackPanel>

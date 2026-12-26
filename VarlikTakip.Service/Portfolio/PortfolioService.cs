@@ -80,7 +80,8 @@ public sealed class PortfolioService : IPortfolioService
             Kinds = kinds,
             Assets = snapshots,
             CurrentMonth = BuildReport(data, today.Year, today.Month),
-            MissingRates = missing
+            MissingRates = missing,
+            History = ledger.NetWorthSeries(today)
         };
     }
 

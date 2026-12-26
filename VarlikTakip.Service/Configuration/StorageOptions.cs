@@ -14,6 +14,11 @@ public sealed class StorageOptions
 
     public bool RefreshRatesOnStartup { get; set; } = true;
 
+    /// <summary>
+    /// Program açıkken takip edilen hisselere kaç dakikada bir bakılacağı; 0 kendiliğinden bakmayı kapatır.
+    /// </summary>
+    public int WatchRefreshMinutes { get; set; } = 15;
+
     public string ResolvedDataDirectory { get; private set; } = string.Empty;
 
     public string DatabasePath => Path.Combine(ResolvedDataDirectory, DatabaseFileName);

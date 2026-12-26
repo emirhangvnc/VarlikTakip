@@ -52,24 +52,31 @@ public static class RowStyle
 /// </summary>
 public sealed class KindRow
 {
+    /// <summary>
+    /// Çubuktaki sabit sıra; yan yana gelen renkler renk körlüğünde de ayırt edilebilsin diye seçildi.
+    /// </summary>
+    public static readonly AssetKind[] Order =
+        [AssetKind.Bank, AssetKind.Investment, AssetKind.Gold, AssetKind.Cash, AssetKind.Currency, AssetKind.Other];
+
     public KindRow(KindTotal total)
     {
         Name = DisplayNames.Kind(total.Kind);
+        Kind = total.Kind;
+        Value = total.ValueTry;
         ValueText = DisplayNames.Money(total.ValueTry);
         ShareText = "%" + total.Share.ToString("N1", DisplayNames.Culture);
-        (Fill, Rest) = RowStyle.Bar(total.Share);
         Brush = RowStyle.Kind(total.Kind);
     }
 
     public string Name { get; }
 
+    public AssetKind Kind { get; }
+
+    public decimal Value { get; }
+
     public string ValueText { get; }
 
     public string ShareText { get; }
-
-    public GridLength Fill { get; }
-
-    public GridLength Rest { get; }
 
     public Brush Brush { get; }
 }
@@ -79,15 +86,21 @@ public sealed class KindRow
 /// </summary>
 public sealed class AssetRow
 {
-    public AssetRow(AssetSnapshot s)
+    public AssetRow(AssetSnapshot s, decimal netWorth = 0)
     {
         Asset = s.Asset;
         Quantity = s.Quantity;
         ValueTry = s.ValueTry;
+        Rate = s.Rate;
         QuantityText = DisplayNames.Quantity(s.Quantity, s.Asset.Unit);
+        HoldingText = s.Asset.Unit == AssetUnit.Try ? string.Empty
+            : QuantityText + (s.RateMissing ? "  ·  kur yok" : "  ×  " + s.Rate.ToString("N2", DisplayNames.Culture));
+        Share = netWorth > 0 ? s.ValueTry / netWorth * 100m : 0;
+        ShareText = Share > 0 ? "%" + Share.ToString("N1", DisplayNames.Culture) : string.Empty;
         RateText = s.Asset.Unit == AssetUnit.Try ? "—" : s.RateMissing ? "kur yok" : DisplayNames.Money(s.Rate);
         ValueText = s.RateMissing && s.Asset.Unit != AssetUnit.Try ? "—" : DisplayNames.Money(s.ValueTry);
         TracksGain = s.TracksGain && s.CostTry > 0;
+        CostTry = TracksGain ? s.CostTry : 0;
         CostText = TracksGain ? DisplayNames.Money(s.CostTry) : string.Empty;
         GainTry = TracksGain ? s.GainTry : 0;
         GainText = TracksGain ? DisplayNames.SignedMoney(s.GainTry) : string.Empty;
@@ -104,11 +117,28 @@ public sealed class AssetRow
 
     public string? Note => Asset.Note;
 
+    /// <summary>
+    /// Adın yanındaki soluk açıklama: tür, miktar ve not.
+    /// </summary>
+    public string DetailText => string.Join("  ·  ", new[] { KindName, HoldingText, Note }.Where(x => !string.IsNullOrWhiteSpace(x)));
+
     public decimal Quantity { get; }
 
     public decimal ValueTry { get; }
 
     public string QuantityText { get; }
+
+    public string HoldingText { get; }
+
+    public decimal Share { get; }
+
+    public string ShareText { get; }
+
+    public decimal Rate { get; }
+
+    public decimal CostTry { get; }
+
+    public string RevalueText => Asset.Kind is AssetKind.Cash or AssetKind.Bank ? "Bakiye eşitle" : "Değer güncelle";
 
     public string RateText { get; }
 
@@ -170,11 +200,10 @@ public sealed class MovementRow
                 break;
             case MovementType.Revaluation:
                 var delta = ledger.RevaluationDeltas.GetValueOrDefault(m.Id);
-                AmountText = "Yeni bakiye: " + DisplayNames.Quantity(m.Amount, target?.Unit ?? AssetUnit.Try);
+                AmountText = "Yeni değer " + DisplayNames.Quantity(m.Amount, target?.Unit ?? AssetUnit.Try);
                 SignedValue = ValueTry;
-                Detail = "Fark: " + (target?.Unit == AssetUnit.Try || target is null
-                    ? DisplayNames.SignedMoney(delta)
-                    : (delta >= 0 ? "+" : "−") + DisplayNames.Quantity(Math.Abs(delta), target.Unit));
+                if (target is not null && target.Unit != AssetUnit.Try)
+                    Detail = "Fark " + (delta >= 0 ? "+" : "−") + DisplayNames.Quantity(Math.Abs(delta), target.Unit);
                 break;
             default:
                 AmountText = DisplayNames.Quantity(m.Amount, target?.Unit ?? AssetUnit.Try);
@@ -182,22 +211,17 @@ public sealed class MovementRow
                 break;
         }
 
+        var units = new[] { source?.Unit, target?.Unit }.Where(x => x is not null).Distinct().ToList();
+        var quantity = m.Type != MovementType.Revaluation && units is [AssetUnit.Try] ? null : AmountText;
+
         ValueText = m.Type == MovementType.Transfer ? DisplayNames.Money(ValueTry) : DisplayNames.SignedMoney(SignedValue);
         ValueBrush = m.Type is MovementType.Transfer or MovementType.Opening
             ? RowStyle.Brush("TextSecondary")
-            : RowStyle.Sign(SignedValue);
-        TypeBrush = RowStyle.Brush(m.Type switch
-        {
-            MovementType.Income => "StatGood",
-            MovementType.Expense => "StatBad",
-            MovementType.Revaluation => "KindInvestment",
-            MovementType.Transfer => "AccentText",
-            _ => "TextSecondary"
-        });
+            : m.Type == MovementType.Expense ? RowStyle.Brush("TextPrimary") : RowStyle.Sign(SignedValue);
 
         CategoryName = m.Category?.Name ?? string.Empty;
         TemplateName = m.Template?.Name ?? string.Empty;
-        Note = string.Join("  ·  ", new[] { Detail, m.Note }.Where(x => !string.IsNullOrEmpty(x)));
+        Note = string.Join("  ·  ", new[] { quantity, Detail, m.Note }.Where(x => !string.IsNullOrEmpty(x)));
     }
 
     public Movement Movement { get; }
@@ -209,8 +233,6 @@ public sealed class MovementRow
     public string DateText { get; }
 
     public string TypeName { get; }
-
-    public Brush TypeBrush { get; }
 
     public string AssetText { get; }
 
@@ -231,6 +253,8 @@ public sealed class MovementRow
     public string? Detail { get; }
 
     public string Note { get; }
+
+    public string? NoteTip => Note.Length == 0 ? null : Note;
 
     public string SearchText => $"{AssetText} {CategoryName} {TemplateName} {Movement.Note} {TypeName}";
 }
@@ -256,14 +280,16 @@ public sealed class CategoryLineRow
                 ? DisplayNames.Money(line.AmountTry - line.Budget.Value) + " aşıldı"
                 : DisplayNames.Money(line.Budget.Value - line.AmountTry) + " kaldı";
             (Fill, Rest) = RowStyle.Bar(line.BudgetUsage.Value);
-            BarBrush = RowStyle.Brush(OverBudget ? "StatBad" : line.BudgetUsage >= 80 ? "StatWarn" : "StatGood");
+            BarBrush = RowStyle.Brush(OverBudget ? "StatBad" : line.BudgetUsage >= 80 ? "StatWarn" : "BarFill");
+            RemainingBrush = RowStyle.Brush(OverBudget ? "StatBad" : line.BudgetUsage >= 80 ? "StatWarn" : "TextSecondary");
         }
         else
         {
             BudgetText = string.Empty;
             RemainingText = string.Empty;
             (Fill, Rest) = RowStyle.Bar(max > 0 ? line.AmountTry / max * 100m : 0);
-            BarBrush = RowStyle.Brush("Accent");
+            BarBrush = RowStyle.Brush("BarFill");
+            RemainingBrush = BarBrush;
         }
     }
 
@@ -288,6 +314,8 @@ public sealed class CategoryLineRow
     public GridLength Rest { get; }
 
     public Brush BarBrush { get; }
+
+    public Brush RemainingBrush { get; }
 }
 
 /// <summary>
@@ -299,6 +327,9 @@ public sealed class ReturnRow
     {
         Name = line.Asset.Name;
         KindBrush = RowStyle.Kind(line.Asset.Kind);
+        StartValue = line.StartValue;
+        NetFlow = line.NetFlow;
+        EndValue = line.EndValue;
         StartText = DisplayNames.Money(line.StartValue);
         FlowText = DisplayNames.SignedMoney(line.NetFlow);
         EndText = DisplayNames.Money(line.EndValue);
@@ -311,6 +342,12 @@ public sealed class ReturnRow
     public string Name { get; }
 
     public Brush KindBrush { get; }
+
+    public decimal StartValue { get; }
+
+    public decimal NetFlow { get; }
+
+    public decimal EndValue { get; }
 
     public string StartText { get; }
 
@@ -370,19 +407,18 @@ public sealed class UpcomingRow
 /// </summary>
 public sealed class TrendRow
 {
-    public TrendRow(TrendPoint p, decimal max)
+    public TrendRow(TrendPoint p)
     {
+        Income = p.Income;
+        Expense = p.Expense;
         Label = DisplayNames.Culture.DateTimeFormat.GetAbbreviatedMonthName(p.Month) + " " + (p.Year % 100).ToString("00");
         NetWorthText = DisplayNames.Money(p.NetWorth);
-        CompactText = Compact(p.NetWorth);
         IncomeText = DisplayNames.Money(p.Income);
         ExpenseText = DisplayNames.Money(p.Expense);
         ReturnsText = DisplayNames.SignedMoney(p.Returns);
         SavingsText = DisplayNames.SignedMoney(p.Income - p.Expense);
         SavingsBrush = RowStyle.Sign(p.Income - p.Expense);
         ReturnsBrush = RowStyle.Sign(Math.Round(p.Returns, 2));
-        var share = max > 0 ? Math.Max(p.NetWorth, 0) / max * 100m : 0;
-        (Fill, Rest) = RowStyle.Bar(share);
         Tooltip = $"{Label}\nToplam varlık: {NetWorthText}\nGelir: {IncomeText}\nGider: {ExpenseText}\nGetiri: {ReturnsText}";
     }
 
@@ -390,7 +426,9 @@ public sealed class TrendRow
 
     public string NetWorthText { get; }
 
-    public string CompactText { get; }
+    public decimal Income { get; }
+
+    public decimal Expense { get; }
 
     public string IncomeText { get; }
 
@@ -404,19 +442,5 @@ public sealed class TrendRow
 
     public Brush ReturnsBrush { get; }
 
-    public GridLength Fill { get; }
-
-    public GridLength Rest { get; }
-
     public string Tooltip { get; }
-
-    private static string Compact(decimal value)
-    {
-        var abs = Math.Abs(value);
-        return abs >= 1_000_000m
-            ? (value / 1_000_000m).ToString("0.#", DisplayNames.Culture) + " Mn"
-            : abs >= 1_000m
-                ? (value / 1_000m).ToString("0.#", DisplayNames.Culture) + " B"
-                : value.ToString("0", DisplayNames.Culture);
-    }
 }

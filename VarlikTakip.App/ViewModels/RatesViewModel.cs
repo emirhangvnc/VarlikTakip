@@ -44,12 +44,13 @@ public sealed class LatestRateRow
         Unit = unit;
         UnitName = DisplayNames.Unit(unit);
         ValueText = rate is null ? "kur yok" : DisplayNames.Money(rate.TryValue);
+        ShortValueText = rate is null ? "—" : rate.TryValue.ToString("N2", DisplayNames.Culture);
         var today = DateOnly.FromDateTime(DateTime.Today);
         DateText = rate is null ? string.Empty
             : rate.Date == today ? "bugün"
             : rate.Date.ToString("dd.MM.yyyy", DisplayNames.Culture);
         SourceText = rate is null ? string.Empty : rate.Source == RateSource.Manual ? "elle" : "internet";
-        DateBrush = RowStyle.Brush(rate is null ? "StatBad" : rate.Date == today ? "StatGood" : "StatWarn");
+        DateBrush = RowStyle.Brush(rate is null ? "StatBad" : rate.Date == today ? "TextMuted" : "StatWarn");
     }
 
     public AssetUnit Unit { get; }
@@ -57,6 +58,8 @@ public sealed class LatestRateRow
     public string UnitName { get; }
 
     public string ValueText { get; }
+
+    public string ShortValueText { get; }
 
     public string DateText { get; }
 
@@ -96,6 +99,11 @@ public sealed class RatesViewModel : ViewModelBase
 
     public ObservableCollection<LatestRateRow> Latest { get; } = new();
 
+    /// <summary>
+    /// Sol menünün altında her zaman görünen kurlar.
+    /// </summary>
+    public ObservableCollection<LatestRateRow> Pinned { get; } = new();
+
     public ObservableCollection<RateRow> History { get; } = new();
 
     public IReadOnlyList<Option<AssetUnit>> Units => Choices.RateUnits;
@@ -123,6 +131,7 @@ public sealed class RatesViewModel : ViewModelBase
         var latest = all.GroupBy(r => r.Unit).ToDictionary(g => g.Key, g => g.OrderByDescending(r => r.Date).First());
 
         DashboardViewModel.Replace(Latest, Choices.RateUnits.Select(u => new LatestRateRow(u.Value, latest.GetValueOrDefault(u.Value))));
+        DashboardViewModel.Replace(Pinned, Latest.Where(r => r.Unit is AssetUnit.Usd or AssetUnit.Eur or AssetUnit.GramGold));
         DashboardViewModel.Replace(History, all.Take(500).Select(r => new RateRow(r)));
     }
 

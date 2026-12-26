@@ -8,10 +8,13 @@ Kişisel varlık, gelir ve gider takibi için Windows masaüstü uygulaması. Su
 - **Gider / gelir:** "Berbere 400 TL, nakitten" gibi girişler seçilen varlıktan düşer ya da ona eklenir.
 - **Transfer:** Bankadan PPF'e para eklemek, döviz/altın almak ya da bozdurmak. Gelir, gider ya da getiri sayılmaz. Döviz/altın alırken "kaçtan aldın" kuru yazılır; kâr/zarar buna göre hesaplanır. EFT/havale masrafı gibi işlem ücreti ayrıca yazılır: kaynaktan düşer ve yalnızca ücret gider sayılır (istenirse bir kategoriye bağlanır).
 - **Değer güncelleme:** PPF, fon gibi varlıkların güncel toplamı girilir. Aradaki fark **getiri** olarak raporlanır. Araya eklenen para getiri sayılmaz.
+- **Bakiye eşitleme:** Nakit ve banka hesaplarında gerçek bakiye yazılır; kayıtlı bakiyeyle fark getiri değil **gider ya da gelir** olarak kaydedilir.
+- **Parçalama:** Tek bir gider ya da gelir (veya bakiye farkı) kategorilere bölünebilir: 500 TL → 200 TL market + 300 TL eczane. Girerken ya da sonradan "Düzenle" ile yapılır.
 - **Aylık rapor:** Gelir, gider (kategori ve bütçeye göre), net tasarruf, varlık bazında getiri, ay başı/ay sonu varlık ve son 12 ayın eğilimi.
 - **Kategoriler ve bütçe:** Kategorileri sen oluşturursun; gider kategorilerine aylık bütçe konabilir.
 - **Tekrarlayan gider şablonları:** Abonelik, fatura, kira. Otomatik düşmez. Bu ay bekleyen ödeme olarak listelenir ve gider girerken tek tıkla doldurulur.
 - **Kurlar:** Açılışta internetten (finans.truncgil.com, yedek olarak TCMB) güncellenir. İstenirse elle girilir.
+- **Hisse takibi:** "Takip" sayfasına BIST kodu ya da şirket adı eklenir (örneğin FENER). Program açıkken KAP bildirimleri ve haber başlıkları tarih, kaynak ve bağlantısıyla listelenir; tıklayınca tarayıcıda açılır. Yorum ya da yatırım tavsiyesi içermez, varlık toplamını etkilemez. İnternete yalnızca hisse kodu ve adı gider.
 - **Arşiv ve silme:** Hareketi olan varlık/kategori önce arşive alınır. Arşivdeyken tekrar silinirse kalıcı silinir: varlık hareketleriyle birlikte (öncesinde otomatik yedek alınır), kategori ise hareketleri "Kategorisiz" bırakarak.
 - **Yedekleme:** Her gün ilk açılışta otomatik yedek (son 14 gün saklanır), elle yedek alma/geri yükleme ve hareketleri CSV (Excel) olarak dışa aktarma.
 
@@ -46,6 +49,14 @@ Veriler exe'nin yanındaki `Data` klasöründe tutulur (`Data\varliktakip.db`, y
 | `Storage:DataDirectory` | Veri klasörü. Boşsa exe'nin yanındaki `Data` klasörü kullanılır. |
 | `Storage:KeepDailyBackups` | Kaç günlük otomatik yedek saklanacağı. |
 | `Storage:RefreshRatesOnStartup` | Açılışta kurların internetten güncellenip güncellenmeyeceği. |
+| `Storage:WatchRefreshMinutes` | Program açıkken takip edilen hisselere kaç dakikada bir bakılacağı (en az 5). `0` kendiliğinden bakmayı kapatır; sayfadaki yenile düğmesi yine çalışır. |
+
+### Takip sayfasının kaynakları
+
+- **KAP** (kap.org.tr): Sitenin kendi kullandığı adresler okunur. Belgelenmiş açık bir arayüz değildir; site değişirse `VarlikTakip.Service/Watch/KapClient.cs` uyarlanmalıdır.
+- **Google Haberler RSS:** Google bu akışa yalnızca kişisel, ticari olmayan kullanım için izin verir.
+
+Yalnızca başlık ve bağlantı saklanır, 90 günden eskiler silinir.
 
 ## Kısayollar
 
@@ -54,7 +65,7 @@ Veriler exe'nin yanındaki `Data` klasöründe tutulur (`Data\varliktakip.db`, y
 | Ctrl+G | Gider gir |
 | Ctrl+E | Gelir gir |
 | Ctrl+T | Transfer |
-| F5 | Yenile |
+| F5 | Yenile (Takip sayfasında KAP ve haberlere yeniden bakar) |
 
 ## Geliştirme
 

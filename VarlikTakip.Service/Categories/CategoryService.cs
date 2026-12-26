@@ -59,10 +59,12 @@ public sealed class CategoryService : ICategoryService
 
         await using var db = await _factory.CreateDbContextAsync(ct);
 
-        var duplicate = await db.Categories.AnyAsync(
+        var duplicate = await db.Categories.AsNoTracking().FirstOrDefaultAsync(
             c => c.Id != category.Id && c.Type == category.Type && c.Name == category.Name, ct);
-        if (duplicate)
-            throw new InvalidOperationException($"\"{category.Name}\" adında bir kategori zaten var.");
+        if (duplicate is not null)
+            throw new InvalidOperationException(duplicate.IsArchived
+                ? $"\"{category.Name}\" adında arşivde bir kategori var. \"Arşivdekileri göster\" ile açıp arşivden çıkarabilirsin."
+                : $"\"{category.Name}\" adında bir kategori zaten var.");
 
         if (category.Id == 0)
         {

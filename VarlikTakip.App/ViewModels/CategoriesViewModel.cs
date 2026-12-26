@@ -25,6 +25,8 @@ public sealed class CategoryRow
 
     public string Name => Category.Name + (Category.IsArchived ? "  (arşiv)" : string.Empty);
 
+    public bool IsArchived => Category.IsArchived;
+
     public string TypeName => DisplayNames.CategoryType(Category.Type);
 
     public string BudgetText { get; }
@@ -47,11 +49,8 @@ public sealed class TemplateRow
 
     public string AmountText { get; }
 
-    public string AssetName => Template.Asset?.Name ?? "—";
-
-    public string CategoryName => Template.Category?.Name ?? "—";
-
-    public string StateText => Template.IsActive ? "Aktif" : "Pasif";
+    public string DetailText => string.Join("  ·  ",
+        new[] { Template.IsActive ? null : "Pasif", Template.Category?.Name, Template.Asset?.Name }.Where(x => !string.IsNullOrEmpty(x)));
 }
 
 /// <summary>
@@ -66,6 +65,7 @@ public sealed class CategoriesViewModel : ViewModelBase
     private readonly AppState _state;
 
     private int _editingCategoryId;
+    private bool _editingCategoryArchived;
     private string _categoryName = string.Empty;
     private Option<CategoryType> _categoryType = Choices.CategoryTypes[0];
     private string _categoryBudget = string.Empty;
@@ -90,6 +90,7 @@ public sealed class CategoriesViewModel : ViewModelBase
         SaveCategoryCommand = new AsyncRelayCommand(SaveCategoryAsync);
         EditCategoryCommand = new RelayCommand(p => EditCategory(p as CategoryRow));
         DeleteCategoryCommand = new AsyncRelayCommand(p => DeleteCategoryAsync(p as CategoryRow));
+        RestoreCategoryCommand = new AsyncRelayCommand(p => RestoreCategoryAsync(p as CategoryRow));
         CancelCategoryCommand = new RelayCommand(ResetCategoryForm);
 
         SaveTemplateCommand = new AsyncRelayCommand(SaveTemplateAsync);
@@ -113,6 +114,8 @@ public sealed class CategoriesViewModel : ViewModelBase
     public ICommand EditCategoryCommand { get; }
 
     public ICommand DeleteCategoryCommand { get; }
+
+    public ICommand RestoreCategoryCommand { get; }
 
     public ICommand CancelCategoryCommand { get; }
 
@@ -202,7 +205,8 @@ public sealed class CategoriesViewModel : ViewModelBase
                 Id = _editingCategoryId,
                 Name = CategoryName,
                 Type = CategoryType.Value,
-                MonthlyBudget = budget
+                MonthlyBudget = budget,
+                IsArchived = _editingCategoryArchived
             });
             _state.Status = $"\"{CategoryName.Trim()}\" kategorisi kaydedildi.";
             ResetCategoryForm();
@@ -220,6 +224,7 @@ public sealed class CategoriesViewModel : ViewModelBase
             return;
 
         _editingCategoryId = row.Category.Id;
+        _editingCategoryArchived = row.Category.IsArchived;
         CategoryName = row.Category.Name;
         CategoryType = Choices.CategoryTypes.First(t => t.Value == row.Category.Type);
         CategoryBudget = NumberText.ForInput(row.Category.MonthlyBudget, 2);
@@ -252,9 +257,23 @@ public sealed class CategoriesViewModel : ViewModelBase
         await _state.NotifyDataChangedAsync();
     }
 
+    private async Task RestoreCategoryAsync(CategoryRow? row)
+    {
+        if (row is null)
+            return;
+
+        var c = row.Category;
+        await _categories.SaveAsync(new Category { Id = c.Id, Name = c.Name, Type = c.Type, MonthlyBudget = c.MonthlyBudget });
+        if (_editingCategoryId == c.Id)
+            _editingCategoryArchived = false;
+        _state.Status = $"\"{c.Name}\" kategorisi arşivden çıkarıldı.";
+        await _state.NotifyDataChangedAsync();
+    }
+
     private void ResetCategoryForm()
     {
         _editingCategoryId = 0;
+        _editingCategoryArchived = false;
         CategoryName = string.Empty;
         CategoryBudget = string.Empty;
         RaiseCategoryForm();

@@ -28,6 +28,13 @@ public sealed class DashboardViewModel : ViewModelBase
     private string _missingRatesText = string.Empty;
     private string _upcomingSummary = string.Empty;
     private bool _isEmpty = true;
+    private string _monthChangeText = string.Empty;
+    private string _monthChangePercentText = string.Empty;
+    private Brush _monthChangeBrush = Brushes.Gray;
+    private IReadOnlyList<KindRow> _kinds = [];
+    private IReadOnlyList<NetWorthPoint> _fullHistory = [];
+    private IReadOnlyList<NetWorthPoint> _history = [];
+    private Option<int?> _historyRange = HistoryRangeOptions[^1];
 
     public DashboardViewModel(IPortfolioService portfolio, IDialogService dialogs, AppState state)
     {
@@ -37,7 +44,27 @@ public sealed class DashboardViewModel : ViewModelBase
         PayCommand = new AsyncRelayCommand(p => PayAsync(p as UpcomingRow), p => p is UpcomingRow { CanPay: true });
     }
 
-    public ObservableCollection<KindRow> Kinds { get; } = new();
+    /// <summary>
+    /// Grafikte seçilebilen dönemler (ay sayısı); boş değer tüm geçmiştir.
+    /// </summary>
+    private static readonly Option<int?>[] HistoryRangeOptions =
+        [new(1, "1 ay"), new(3, "3 ay"), new(6, "6 ay"), new(12, "1 yıl"), new(null, "Tümü")];
+
+    public IReadOnlyList<KindRow> Kinds { get => _kinds; private set => SetProperty(ref _kinds, value); }
+
+    public IReadOnlyList<NetWorthPoint> History { get => _history; private set => SetProperty(ref _history, value); }
+
+    public IReadOnlyList<Option<int?>> HistoryRanges => HistoryRangeOptions;
+
+    public Option<int?> HistoryRange
+    {
+        get => _historyRange;
+        set
+        {
+            if (value is not null && SetProperty(ref _historyRange, value))
+                ApplyHistoryRange();
+        }
+    }
 
     public ObservableCollection<AssetRow> Assets { get; } = new();
 
@@ -55,11 +82,31 @@ public sealed class DashboardViewModel : ViewModelBase
         private set
         {
             if (SetProperty(ref _netWorth, value))
-                OnPropertyChanged(nameof(NetWorthText));
+            {
+                OnPropertyChanged(nameof(NetWorthWholeText));
+                OnPropertyChanged(nameof(NetWorthCentsText));
+            }
         }
     }
 
-    public string NetWorthText => DisplayNames.Money(NetWorth);
+    /// <summary>
+    /// Büyük yazılan kısım: "1.040.802".
+    /// </summary>
+    public string NetWorthWholeText => SplitMoney(NetWorth).Whole;
+
+    /// <summary>
+    /// Küçük yazılan kısım: ",05 TL".
+    /// </summary>
+    public string NetWorthCentsText => SplitMoney(NetWorth).Cents;
+
+    /// <summary>
+    /// Bu ayki değişim; ilk kez girilen (açılış) paralar artış sayılmaz.
+    /// </summary>
+    public string MonthChangeText { get => _monthChangeText; private set => SetProperty(ref _monthChangeText, value); }
+
+    public string MonthChangePercentText { get => _monthChangePercentText; private set => SetProperty(ref _monthChangePercentText, value); }
+
+    public Brush MonthChangeBrush { get => _monthChangeBrush; private set => SetProperty(ref _monthChangeBrush, value); }
 
     public string MonthTitle { get => _monthTitle; private set => SetProperty(ref _monthTitle, value); }
 
@@ -128,8 +175,17 @@ public sealed class DashboardViewModel : ViewModelBase
         SavingsText = DisplayNames.SignedMoney(month.NetSavings);
         SavingsBrush = RowStyle.Sign(month.NetSavings);
 
-        Replace(Kinds, summary.Kinds.Select(k => new KindRow(k)));
-        Replace(Assets, summary.Assets.OrderByDescending(a => a.ValueTry).Select(a => new AssetRow(a)));
+        var change = Math.Round(month.NetWorthChange - month.Openings, 2);
+        var basis = month.StartNetWorth + month.Openings;
+        MonthChangeText = DisplayNames.SignedMoney(change);
+        MonthChangePercentText = basis > 0 ? DisplayNames.Percent(Math.Round(change / basis * 100m, 2)) : string.Empty;
+        MonthChangeBrush = RowStyle.Sign(change);
+
+        _fullHistory = summary.History;
+        ApplyHistoryRange();
+
+        Kinds = summary.Kinds.Select(k => new KindRow(k)).OrderBy(k => Array.IndexOf(KindRow.Order, k.Kind)).ToList();
+        Replace(Assets, summary.Assets.OrderByDescending(a => a.ValueTry).Select(a => new AssetRow(a, summary.NetWorth)));
 
         Replace(Budgets, month.ExpenseLines.Where(l => l.Budget is > 0).Select(l => new CategoryLineRow(l, 0)));
         var maxExpense = month.ExpenseLines.Select(l => l.AmountTry).DefaultIfEmpty(0).Max();
@@ -150,6 +206,19 @@ public sealed class DashboardViewModel : ViewModelBase
         OnPropertyChanged(nameof(HasBudgets));
         OnPropertyChanged(nameof(HasUpcoming));
         OnPropertyChanged(nameof(HasTopExpenses));
+    }
+
+    private void ApplyHistoryRange()
+    {
+        var from = HistoryRange.Value is int months ? DateOnly.FromDateTime(DateTime.Today).AddMonths(-months) : DateOnly.MinValue;
+        History = _fullHistory.Where(p => p.Date >= from).ToList();
+    }
+
+    private static (string Whole, string Cents) SplitMoney(decimal value)
+    {
+        var text = DisplayNames.Money(value);
+        var comma = text.LastIndexOf(',');
+        return (text[..comma], text[comma..]);
     }
 
     private async Task PayAsync(UpcomingRow? row)

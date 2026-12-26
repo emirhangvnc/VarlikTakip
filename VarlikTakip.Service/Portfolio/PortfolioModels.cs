@@ -102,6 +102,11 @@ public sealed class MonthlyReport
 public sealed record TrendPoint(int Year, int Month, decimal NetWorth, decimal Income, decimal Expense, decimal Returns);
 
 /// <summary>
+/// Bir günün sonundaki toplam varlık.
+/// </summary>
+public sealed record NetWorthPoint(DateOnly Date, decimal Value);
+
+/// <summary>
 /// Ana ekranın ihtiyaç duyduğu tüm özet.
 /// </summary>
 public sealed class DashboardSummary
@@ -115,4 +120,6 @@ public sealed class DashboardSummary
     public MonthlyReport CurrentMonth { get; init; } = new();
 
     public IReadOnlyList<AssetUnit> MissingRates { get; init; } = [];
+
+    public IReadOnlyList<NetWorthPoint> History { get; init; } = [];
 }

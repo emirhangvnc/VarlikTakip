@@ -1,8 +1,9 @@
 <Window x:Class="VarlikTakip.App.MainWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:controls="clr-namespace:VarlikTakip.App.Controls"
         Title="VarlikTakip" Height="860" Width="1320"
-        MinHeight="600" MinWidth="1040"
+        MinHeight="600" MinWidth="1080"
         WindowStartupLocation="CenterScreen"
         Style="{StaticResource AppWindow}">
 
@@ -13,831 +14,1009 @@
         <KeyBinding Key="F5" Command="{Binding RefreshCommand}"/>
     </Window.InputBindings>
 
-    <DockPanel>
+    <Window.Resources>
 
-        <Border DockPanel.Dock="Top" Background="{StaticResource HeaderBackground}" Padding="22,14,22,12"
-                BorderBrush="{StaticResource Border}" BorderThickness="0,0,0,1">
+        <!-- Sol menü satırı; Tag simgedir -->
+        <Style x:Key="NavItem" TargetType="TabItem">
+            <Setter Property="Foreground" Value="{StaticResource TextSecondary}"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
+            <Setter Property="Margin" Value="0,0,0,2"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="TabItem">
+                        <Border x:Name="Bd" Background="Transparent" BorderBrush="Transparent" BorderThickness="1" CornerRadius="6" Padding="10,7,10,8">
+                            <DockPanel>
+                                <TextBlock DockPanel.Dock="Right" Text="{Binding Path=(controls:Nav.Badge), RelativeSource={RelativeSource TemplatedParent}}"
+                                           FontSize="12" FontWeight="SemiBold" Foreground="{StaticResource TextPrimary}" VerticalAlignment="Center"/>
+                                <TextBlock Text="{TemplateBinding Tag}" FontFamily="{StaticResource IconFont}" FontSize="15" Width="28" VerticalAlignment="Center"/>
+                                <ContentPresenter ContentSource="Header" VerticalAlignment="Center"/>
+                            </DockPanel>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter Property="Foreground" Value="{StaticResource TextPrimary}"/>
+                            </Trigger>
+                            <Trigger Property="IsSelected" Value="True">
+                                <Setter TargetName="Bd" Property="Background" Value="{StaticResource SurfaceAlt}"/>
+                                <Setter Property="Foreground" Value="{StaticResource TextPrimary}"/>
+                            </Trigger>
+                            <Trigger Property="IsKeyboardFocused" Value="True">
+                                <Setter TargetName="Bd" Property="BorderBrush" Value="{StaticResource TextMuted}"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <!-- Takip sayfasındaki başlık satırı: tıklayınca tarayıcıda açılır -->
+        <Style x:Key="FeedRow" TargetType="Button">
+            <Setter Property="Foreground" Value="{StaticResource TextPrimary}"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
+            <Setter Property="Padding" Value="10,7,10,8"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="Bd" Background="Transparent" BorderBrush="Transparent" BorderThickness="1" CornerRadius="6" Padding="{TemplateBinding Padding}">
+                            <ContentPresenter/>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Bd" Property="Background" Value="{StaticResource RowSelected}"/>
+                            </Trigger>
+                            <Trigger Property="IsKeyboardFocused" Value="True">
+                                <Setter TargetName="Bd" Property="BorderBrush" Value="{StaticResource TextSecondary}"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <DataTemplate x:Key="FeedItem">
             <StackPanel>
-                <DockPanel>
-                    <StackPanel DockPanel.Dock="Left" VerticalAlignment="Center" Margin="0,0,28,0">
-                        <TextBlock Text="VarlikTakip" FontSize="19" FontWeight="SemiBold"/>
-                        <TextBlock Text="Varlık, gelir ve gider takibi" FontSize="11.5" Foreground="{StaticResource TextMuted}"/>
+                <TextBlock Text="{Binding DayText}" Foreground="{StaticResource TextSecondary}" FontSize="12" Margin="0,16,0,4"
+                           Visibility="{Binding HasDay, Converter={StaticResource BoolToVisibility}}"/>
+                <Button Style="{StaticResource FeedRow}" Margin="-11,0,0,0" ToolTip="{Binding Tip}" AutomationProperties.Name="{Binding Title}"
+                        Command="{Binding DataContext.OpenCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}" CommandParameter="{Binding}">
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="50"/>
+                            <ColumnDefinition Width="*"/>
+                        </Grid.ColumnDefinitions>
+                        <TextBlock Text="{Binding TimeText}" Foreground="{StaticResource TextMuted}" Typography.NumeralAlignment="Tabular"/>
+                        <StackPanel Grid.Column="1">
+                            <TextBlock Text="{Binding Title}" TextWrapping="Wrap">
+                                <TextBlock.Style>
+                                    <Style TargetType="TextBlock">
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding IsNew}" Value="True">
+                                                <Setter Property="FontWeight" Value="SemiBold"/>
+                                            </DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </TextBlock.Style>
+                            </TextBlock>
+                            <DockPanel Margin="0,2,0,0">
+                                <TextBlock Text="Yeni" FontSize="12" FontWeight="SemiBold" Margin="0,0,8,0"
+                                           Visibility="{Binding IsNew, Converter={StaticResource BoolToVisibility}}"/>
+                                <TextBlock Text="{Binding MetaText}" FontSize="12" Foreground="{StaticResource TextMuted}" TextTrimming="CharacterEllipsis"/>
+                            </DockPanel>
+                        </StackPanel>
+                    </Grid>
+                </Button>
+            </StackPanel>
+        </DataTemplate>
+        <!-- Pencere iskeleti: solda menü ve kurlar, sağda başlık, işlem düğmeleri ve sayfa -->
+        <ControlTemplate x:Key="ShellTemplate" TargetType="TabControl">
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="212"/>
+                    <ColumnDefinition Width="*"/>
+                </Grid.ColumnDefinitions>
+
+                <Border Background="{StaticResource Sidebar}" Padding="12,14,12,16">
+                    <DockPanel>
+                        <StackPanel DockPanel.Dock="Bottom" DataContext="{Binding Rates}" Margin="10,0,4,0">
+                            <DockPanel Margin="0,0,0,6">
+                                <Button DockPanel.Dock="Right" Content="&#xE72C;" Style="{StaticResource IconButton}" ToolTip="Kurları internetten güncelle"
+                                        Command="{Binding RefreshOnlineCommand}"/>
+                                <TextBlock Text="Kurlar" Foreground="{StaticResource TextMuted}" FontSize="12" VerticalAlignment="Center"/>
+                            </DockPanel>
+                            <ItemsControl ItemsSource="{Binding Pinned}" Focusable="False">
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate>
+                                        <DockPanel Margin="0,3,6,3" ToolTip="{Binding DateText}">
+                                            <TextBlock DockPanel.Dock="Right" Text="{Binding ShortValueText}" Style="{StaticResource Figure}"/>
+                                            <TextBlock Text="{Binding UnitName}" Foreground="{StaticResource TextSecondary}"/>
+                                        </DockPanel>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                        </StackPanel>
+
+                        <StackPanel IsItemsHost="True" VerticalAlignment="Top" KeyboardNavigation.DirectionalNavigation="Cycle"/>
+                    </DockPanel>
+                </Border>
+
+                <DockPanel Grid.Column="1">
+                    <DockPanel DockPanel.Dock="Top" Margin="32,20,32,16">
+                        <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+                            <Button Content="Bakiye güncelle" Command="{Binding AddRevaluationCommand}" Margin="0,0,8,0"
+                                    ToolTip="Fon gibi varlığın güncel değerini ya da banka/nakit hesabının gerçek bakiyesini gir"/>
+                            <Button Content="Transfer" Command="{Binding AddTransferCommand}" Margin="0,0,8,0" ToolTip="Varlıklar arası para taşı, döviz/altın al-sat (Ctrl+T)"/>
+                            <Button Content="Gelir ekle" Command="{Binding AddIncomeCommand}" Margin="0,0,8,0" ToolTip="Gelir gir (Ctrl+E)"/>
+                            <Button Content="Gider ekle" Command="{Binding AddExpenseCommand}" Style="{StaticResource PrimaryButton}" ToolTip="Harcama gir (Ctrl+G)"/>
+                        </StackPanel>
+                        <TextBlock Text="{Binding SelectedItem.Header, RelativeSource={RelativeSource TemplatedParent}}" Style="{StaticResource PageTitle}" VerticalAlignment="Center"/>
+                    </DockPanel>
+
+                    <TextBlock DockPanel.Dock="Bottom" Text="{Binding State.Status}" Style="{StaticResource Hint}" Margin="32,8,32,12"
+                               TextTrimming="CharacterEllipsis" TextWrapping="NoWrap"/>
+
+                    <ContentPresenter ContentSource="SelectedContent" Margin="{TemplateBinding Padding}"/>
+                </DockPanel>
+            </Grid>
+        </ControlTemplate>
+    </Window.Resources>
+
+    <TabControl SelectedIndex="{Binding SelectedTab}" Template="{StaticResource ShellTemplate}" ItemContainerStyle="{StaticResource NavItem}"
+                Padding="0" BorderThickness="0" Background="Transparent">
+
+        <TabItem Header="Özet" Tag="&#xE80F;">
+            <ScrollViewer VerticalScrollBarVisibility="Auto" DataContext="{Binding Dashboard}" Focusable="False">
+                <StackPanel Margin="32,0,32,16">
+
+                    <Border Style="{StaticResource Card}" Margin="0,0,0,24" HorizontalAlignment="Left" MaxWidth="640"
+                            Visibility="{Binding IsEmpty, Converter={StaticResource BoolToVisibility}}">
+                        <StackPanel>
+                            <TextBlock Text="Henüz varlık yok" Style="{StaticResource SectionTitle}"/>
+                            <TextBlock Style="{StaticResource Hint}" Margin="0,4,0,16"
+                                       Text="Önce paranın durduğu yerleri ekle: nakit, vadesiz hesap, para piyasası fonu, gram altın, dolar… Eklerken şu anki bakiyesini de yazabilirsin. Sonra gider, gelir ve transferleri girmeye başlarsın."/>
+                            <Button Content="İlk varlığı ekle" HorizontalAlignment="Left" Style="{StaticResource PrimaryButton}"
+                                    Command="{Binding DataContext.AddAssetCommand, RelativeSource={RelativeSource AncestorType=Window}}"/>
+                        </StackPanel>
+                    </Border>
+
+                    <Border Background="{StaticResource WarningSoft}" CornerRadius="6" Padding="14,10" Margin="0,0,0,24"
+                            Visibility="{Binding HasMissingRates, Converter={StaticResource BoolToVisibility}}">
+                        <TextBlock Text="{Binding MissingRatesText}" TextWrapping="Wrap" Foreground="{StaticResource StatWarn}"/>
+                    </Border>
+
+                    <!-- Toplam varlık ve geçmişi -->
+                    <StackPanel Margin="0,0,0,32" Visibility="{Binding HasData, Converter={StaticResource BoolToVisibility}}">
+                        <Grid Margin="0,0,0,18">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="Auto"/>
+                            </Grid.ColumnDefinitions>
+                            <StackPanel>
+                                <TextBlock Text="Toplam varlık" Foreground="{StaticResource TextSecondary}"/>
+                                <TextBlock FontFamily="{StaticResource DisplayFont}" FontWeight="SemiBold" FontSize="48" Margin="-2,-4,0,0" TextOptions.TextFormattingMode="Ideal">
+                                    <Run Text="{Binding NetWorthWholeText, Mode=OneWay}"/><Run Text="{Binding NetWorthCentsText, Mode=OneWay}" FontSize="24" Foreground="{StaticResource TextMuted}"/>
+                                </TextBlock>
+                                <TextBlock Foreground="{StaticResource TextMuted}" Margin="0,2,0,0">
+                                    <Run Text="{Binding MonthChangeText, Mode=OneWay}" Foreground="{Binding MonthChangeBrush, Mode=OneWay}" FontWeight="SemiBold"/>
+                                    <Run Text="{Binding MonthChangePercentText, Mode=OneWay}" Foreground="{Binding MonthChangeBrush, Mode=OneWay}"/>
+                                    <Run Text=" ay başından beri"/>
+                                </TextBlock>
+                            </StackPanel>
+                            <ListBox Grid.Column="1" ItemsSource="{Binding HistoryRanges}" SelectedItem="{Binding HistoryRange}" Style="{StaticResource SegmentList}" VerticalAlignment="Bottom"/>
+                        </Grid>
+                        <controls:HistoryChart Height="200" Points="{Binding History}" SnapsToDevicePixels="True"
+                                               LineBrush="{StaticResource TextPrimary}" GridBrush="{StaticResource GridLine}" LabelBrush="{StaticResource TextMuted}"
+                                               TooltipBrush="{StaticResource SurfaceAlt}" SurfaceBrush="{StaticResource AppBackground}"/>
                     </StackPanel>
 
-                    <WrapPanel VerticalAlignment="Center">
-                        <Border Style="{StaticResource StatCard}" MinWidth="190">
-                            <StackPanel>
-                                <TextBlock Text="TOPLAM VARLIK" Style="{StaticResource StatLabel}"/>
-                                <TextBlock Text="{Binding Dashboard.NetWorthText}" Style="{StaticResource StatValue}"/>
-                            </StackPanel>
-                        </Border>
-                        <Border Style="{StaticResource StatCard}" MinWidth="150">
-                            <StackPanel>
-                                <TextBlock Text="BU AY GELİR" Style="{StaticResource StatLabel}"/>
-                                <TextBlock Text="{Binding Dashboard.IncomeText}" Style="{StaticResource StatValue}" Foreground="{StaticResource StatGood}"/>
-                            </StackPanel>
-                        </Border>
-                        <Border Style="{StaticResource StatCard}" MinWidth="150">
-                            <StackPanel>
-                                <TextBlock Text="BU AY GİDER" Style="{StaticResource StatLabel}"/>
-                                <TextBlock Text="{Binding Dashboard.ExpenseText}" Style="{StaticResource StatValue}" Foreground="{StaticResource StatBad}"/>
-                            </StackPanel>
-                        </Border>
-                        <Border Style="{StaticResource StatCard}" MinWidth="150">
-                            <StackPanel>
-                                <TextBlock Text="BU AY GETİRİ" Style="{StaticResource StatLabel}"/>
-                                <TextBlock Text="{Binding Dashboard.ReturnsText}" Style="{StaticResource StatValue}" Foreground="{Binding Dashboard.ReturnsBrush}"/>
-                            </StackPanel>
-                        </Border>
-                    </WrapPanel>
-                </DockPanel>
-
-                <WrapPanel Margin="0,14,0,0">
-                    <Button Content="−  Gider" Command="{Binding AddExpenseCommand}" Style="{StaticResource DangerButton}" Margin="0,0,8,0" MinWidth="96" ToolTip="Harcama gir (Ctrl+G)"/>
-                    <Button Content="+  Gelir" Command="{Binding AddIncomeCommand}" Style="{StaticResource SuccessButton}" Margin="0,0,8,0" MinWidth="96" ToolTip="Gelir gir (Ctrl+E)"/>
-                    <Button Content="⇄  Transfer" Command="{Binding AddTransferCommand}" Style="{StaticResource PrimaryButton}" Margin="0,0,8,0" MinWidth="110" ToolTip="Varlıklar arası para taşı, döviz/altın al-sat (Ctrl+T)"/>
-                    <Button Content="↻  Değer güncelle" Command="{Binding AddRevaluationCommand}" Style="{StaticResource HeaderButton}" Margin="0,0,8,0" ToolTip="PPF, fon gibi varlığın güncel değerini gir"/>
-                    <Button Content="+  Varlık" Command="{Binding AddAssetCommand}" Style="{StaticResource HeaderButton}" Margin="0,0,8,0"/>
-                    <Button Content="⟳  Kurları güncelle" Command="{Binding RefreshRatesCommand}" Style="{StaticResource HeaderButton}" Margin="0,0,8,0"/>
-                </WrapPanel>
-            </StackPanel>
-        </Border>
-
-        <Border DockPanel.Dock="Bottom" Background="{StaticResource Surface}" BorderBrush="{StaticResource Border}"
-                BorderThickness="0,1,0,0" Padding="22,7">
-            <TextBlock Text="{Binding State.Status}" Style="{StaticResource Hint}" TextTrimming="CharacterEllipsis" TextWrapping="NoWrap"/>
-        </Border>
-
-        <TabControl Margin="22,10,22,14" SelectedIndex="{Binding SelectedTab}">
-
-            <TabItem Header="Özet">
-                <ScrollViewer VerticalScrollBarVisibility="Auto" DataContext="{Binding Dashboard}">
-                    <Grid Margin="0,14,0,0">
+                    <Grid>
                         <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="3*"/>
-                            <ColumnDefinition Width="16"/>
-                            <ColumnDefinition Width="2*" MinWidth="340"/>
+                            <ColumnDefinition Width="*"/>
+                            <ColumnDefinition Width="48"/>
+                            <ColumnDefinition Width="300"/>
                         </Grid.ColumnDefinitions>
 
-                        <StackPanel Grid.Column="0">
-                            <Border Style="{StaticResource Card}" Margin="0,0,0,14"
-                                    Visibility="{Binding IsEmpty, Converter={StaticResource BoolToVisibility}}">
-                                <StackPanel>
-                                    <TextBlock Text="Henüz varlık eklenmedi" Style="{StaticResource SectionTitle}"/>
-                                    <TextBlock Style="{StaticResource Hint}" Margin="0,4,0,12"
-                                               Text="Önce paranın durduğu yerleri ekle: Nakit, Garanti vadesiz, Garanti PPF, gram altın, dolar… Her birini eklerken şu anki bakiyesini de yazabilirsin. Sonra gider, gelir ve transferleri girmeye başlarsın."/>
-                                    <Button Content="+  İlk varlığı ekle" HorizontalAlignment="Left" Style="{StaticResource PrimaryButton}"
-                                            Command="{Binding DataContext.AddAssetCommand, RelativeSource={RelativeSource AncestorType=Window}}"/>
-                                </StackPanel>
-                            </Border>
+                        <StackPanel Visibility="{Binding HasData, Converter={StaticResource BoolToVisibility}}">
+                            <TextBlock Text="Varlıklar" Style="{StaticResource SectionTitle}" Margin="0,0,0,12"/>
+                            <controls:AllocationBar Height="10" Items="{Binding Kinds}" AutomationProperties.Name="Varlık dağılımı"/>
+                            <ItemsControl ItemsSource="{Binding Kinds}" Focusable="False" Margin="0,10,0,14">
+                                <ItemsControl.ItemsPanel>
+                                    <ItemsPanelTemplate>
+                                        <WrapPanel/>
+                                    </ItemsPanelTemplate>
+                                </ItemsControl.ItemsPanel>
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate>
+                                        <StackPanel Orientation="Horizontal" Margin="0,0,20,4" ToolTip="{Binding ValueText}">
+                                            <Border Width="8" Height="8" CornerRadius="2" Background="{Binding Brush}" VerticalAlignment="Center" Margin="0,1,7,0"/>
+                                            <TextBlock Text="{Binding Name}" Foreground="{StaticResource TextSecondary}"/>
+                                            <TextBlock Text="{Binding ShareText}" Margin="6,0,0,0"/>
+                                        </StackPanel>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
 
-                            <Border Style="{StaticResource Card}" Margin="0,0,0,14"
-                                    Visibility="{Binding HasData, Converter={StaticResource BoolToVisibility}}">
-                                <StackPanel>
-                                    <TextBlock Text="Varlık dağılımı" Style="{StaticResource CardTitle}"/>
-                                    <ItemsControl ItemsSource="{Binding Kinds}">
-                                        <ItemsControl.ItemTemplate>
+                            <DataGrid ItemsSource="{Binding Assets}" Style="{StaticResource PageGrid}" Margin="-12,0">
+                                <DataGrid.Columns>
+                                    <DataGridTemplateColumn Header="Varlık" Width="2.4*" SortMemberPath="Asset.Name">
+                                        <DataGridTemplateColumn.CellTemplate>
                                             <DataTemplate>
-                                                <Grid Margin="0,5">
-                                                    <Grid.ColumnDefinitions>
-                                                        <ColumnDefinition Width="18"/>
-                                                        <ColumnDefinition Width="90"/>
-                                                        <ColumnDefinition Width="*"/>
-                                                        <ColumnDefinition Width="150"/>
-                                                        <ColumnDefinition Width="64"/>
-                                                    </Grid.ColumnDefinitions>
-                                                    <Ellipse Width="10" Height="10" Fill="{Binding Brush}" VerticalAlignment="Center"/>
-                                                    <TextBlock Grid.Column="1" Text="{Binding Name}" FontWeight="SemiBold" VerticalAlignment="Center"/>
-                                                    <Grid Grid.Column="2" Height="8" VerticalAlignment="Center" Margin="6,0,12,0">
-                                                        <Grid.ColumnDefinitions>
-                                                            <ColumnDefinition Width="{Binding Fill}"/>
-                                                            <ColumnDefinition Width="{Binding Rest}"/>
-                                                        </Grid.ColumnDefinitions>
-                                                        <Border Grid.ColumnSpan="2" Background="{StaticResource BarTrack}" CornerRadius="4"/>
-                                                        <Border Background="{Binding Brush}" CornerRadius="4"/>
-                                                    </Grid>
-                                                    <TextBlock Grid.Column="3" Text="{Binding ValueText}" HorizontalAlignment="Right" VerticalAlignment="Center"/>
-                                                    <TextBlock Grid.Column="4" Text="{Binding ShareText}" HorizontalAlignment="Right" VerticalAlignment="Center"
-                                                               Foreground="{StaticResource TextSecondary}"/>
-                                                </Grid>
+                                                <DockPanel Margin="12,0">
+                                                    <Border Width="8" Height="8" CornerRadius="2" Background="{Binding KindBrush}" Margin="0,1,10,0" ToolTip="{Binding KindName}"/>
+                                                    <TextBlock VerticalAlignment="Center" TextTrimming="CharacterEllipsis">
+                                                        <Run Text="{Binding Name, Mode=OneWay}"/>
+                                                        <Run Text=" "/>
+                                                        <Run Text="{Binding HoldingText, Mode=OneWay}" Foreground="{StaticResource TextMuted}" FontSize="12"/>
+                                                    </TextBlock>
+                                                </DockPanel>
                                             </DataTemplate>
-                                        </ItemsControl.ItemTemplate>
-                                    </ItemsControl>
-                                </StackPanel>
-                            </Border>
-
-                            <Border Style="{StaticResource Card}" Padding="0" Margin="0,0,0,14"
-                                    Visibility="{Binding HasData, Converter={StaticResource BoolToVisibility}}">
-                                <DockPanel>
-                                    <TextBlock DockPanel.Dock="Top" Text="Varlıklar" Style="{StaticResource CardTitle}" Margin="16,14,16,10"/>
-                                    <DataGrid ItemsSource="{Binding Assets}" IsReadOnly="True" BorderThickness="0"
-                                              Background="Transparent" HeadersVisibility="Column">
-                                        <DataGrid.Columns>
-                                            <DataGridTemplateColumn Header="Varlık" Width="2*" SortMemberPath="Asset.Name">
-                                                <DataGridTemplateColumn.CellTemplate>
-                                                    <DataTemplate>
-                                                        <StackPanel Orientation="Horizontal" Margin="10,0" VerticalAlignment="Center">
-                                                            <Ellipse Width="8" Height="8" Fill="{Binding KindBrush}" Margin="0,0,8,0"/>
-                                                            <TextBlock Text="{Binding Name}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
-                                                        </StackPanel>
-                                                    </DataTemplate>
-                                                </DataGridTemplateColumn.CellTemplate>
-                                            </DataGridTemplateColumn>
-                                            <DataGridTextColumn Header="Miktar" Binding="{Binding QuantityText}" Width="1.2*" MinWidth="115" SortMemberPath="Quantity" ElementStyle="{StaticResource RightCell}"/>
-                                            <DataGridTextColumn Header="Kur" Binding="{Binding RateText}" Width="*" MinWidth="105" ElementStyle="{StaticResource RightCell}"/>
-                                            <DataGridTextColumn Header="Değer" Binding="{Binding ValueText}" Width="1.3*" MinWidth="125" SortMemberPath="ValueTry" ElementStyle="{StaticResource RightCell}"/>
-                                            <DataGridTemplateColumn Header="Kâr / zarar" Width="1.8*" MinWidth="195" SortMemberPath="GainTry">
-                                                <DataGridTemplateColumn.CellTemplate>
-                                                    <DataTemplate>
-                                                        <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="10,0" VerticalAlignment="Center">
-                                                            <TextBlock Text="{Binding GainText}" Foreground="{Binding GainBrush}"/>
-                                                            <TextBlock Text="{Binding GainPercentText}" Foreground="{Binding GainBrush}" Margin="8,0,0,0" Opacity="0.8"/>
-                                                        </StackPanel>
-                                                    </DataTemplate>
-                                                </DataGridTemplateColumn.CellTemplate>
-                                            </DataGridTemplateColumn>
-                                        </DataGrid.Columns>
-                                    </DataGrid>
-                                </DockPanel>
-                            </Border>
+                                        </DataGridTemplateColumn.CellTemplate>
+                                    </DataGridTemplateColumn>
+                                    <DataGridTextColumn Header="Değer" Binding="{Binding ValueText}" Width="1.2*" MinWidth="132" SortMemberPath="ValueTry" HeaderStyle="{StaticResource RightHeader}" ElementStyle="{StaticResource RightCell}"/>
+                                    <DataGridTextColumn Header="Pay" Binding="{Binding ShareText}" Width="76" SortMemberPath="Share" HeaderStyle="{StaticResource RightHeader}" ElementStyle="{StaticResource MutedRightCell}"/>
+                                    <DataGridTemplateColumn Header="Kâr / zarar" Width="1.6*" MinWidth="190" SortMemberPath="GainTry" HeaderStyle="{StaticResource RightHeader}">
+                                        <DataGridTemplateColumn.CellTemplate>
+                                            <DataTemplate>
+                                                <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="12,0">
+                                                    <TextBlock Text="{Binding GainText}" Foreground="{Binding GainBrush}" Style="{StaticResource Figure}"/>
+                                                    <TextBlock Text="{Binding GainPercentText}" Foreground="{Binding GainBrush}" Style="{StaticResource Figure}" MinWidth="62" TextAlignment="Right"/>
+                                                </StackPanel>
+                                            </DataTemplate>
+                                        </DataGridTemplateColumn.CellTemplate>
+                                    </DataGridTemplateColumn>
+                                </DataGrid.Columns>
+                            </DataGrid>
                         </StackPanel>
 
                         <StackPanel Grid.Column="2">
-                            <Border Style="{StaticResource Card}" Margin="0,0,0,14" Background="{StaticResource WarningSoft}" BorderBrush="{StaticResource Warning}"
-                                    Visibility="{Binding HasMissingRates, Converter={StaticResource BoolToVisibility}}">
-                                <TextBlock Text="{Binding MissingRatesText}" TextWrapping="Wrap" Foreground="{StaticResource StatWarn}"/>
-                            </Border>
-
-                            <Border Style="{StaticResource Card}" Margin="0,0,0,14">
-                                <StackPanel>
-                                    <TextBlock Style="{StaticResource CardTitle}">
-                                        <Run Text="Bu ay"/>
-                                        <Run Text="·" Foreground="{StaticResource TextMuted}"/>
-                                        <Run Text="{Binding MonthTitle, Mode=OneWay}"/>
-                                    </TextBlock>
-                                    <Grid>
-                                        <Grid.ColumnDefinitions>
-                                            <ColumnDefinition Width="*"/>
-                                            <ColumnDefinition Width="Auto"/>
-                                        </Grid.ColumnDefinitions>
-                                        <Grid.RowDefinitions>
-                                            <RowDefinition/>
-                                            <RowDefinition/>
-                                            <RowDefinition/>
-                                            <RowDefinition/>
-                                        </Grid.RowDefinitions>
-                                        <TextBlock Text="Gelir" Foreground="{StaticResource TextSecondary}" Margin="0,4"/>
-                                        <TextBlock Grid.Column="1" Text="{Binding IncomeText}" Foreground="{StaticResource StatGood}" FontWeight="SemiBold" Margin="0,4"/>
-                                        <TextBlock Grid.Row="1" Text="Gider" Foreground="{StaticResource TextSecondary}" Margin="0,4"/>
-                                        <TextBlock Grid.Row="1" Grid.Column="1" Text="{Binding ExpenseText}" Foreground="{StaticResource StatBad}" FontWeight="SemiBold" Margin="0,4"/>
-                                        <TextBlock Grid.Row="2" Text="Net (gelir − gider)" Foreground="{StaticResource TextSecondary}" Margin="0,4"/>
-                                        <TextBlock Grid.Row="2" Grid.Column="1" Text="{Binding SavingsText}" Foreground="{Binding SavingsBrush}" FontWeight="SemiBold" Margin="0,4"/>
-                                        <TextBlock Grid.Row="3" Text="Yatırım / kur getirisi" Foreground="{StaticResource TextSecondary}" Margin="0,4"/>
-                                        <TextBlock Grid.Row="3" Grid.Column="1" Text="{Binding ReturnsText}" Foreground="{Binding ReturnsBrush}" FontWeight="SemiBold" Margin="0,4"/>
-                                    </Grid>
-                                </StackPanel>
-                            </Border>
-
-                            <Border Style="{StaticResource Card}" Margin="0,0,0,14"
-                                    Visibility="{Binding HasUpcoming, Converter={StaticResource BoolToVisibility}}">
-                                <StackPanel>
-                                    <TextBlock Text="Tekrarlayan ödemeler" Style="{StaticResource CardTitle}" Margin="0,0,0,2"/>
-                                    <TextBlock Text="{Binding UpcomingSummary}" Style="{StaticResource Hint}" Margin="0,0,0,8"/>
-                                    <ItemsControl ItemsSource="{Binding Upcoming}">
-                                        <ItemsControl.ItemTemplate>
-                                            <DataTemplate>
-                                                <Grid Margin="0,4">
-                                                    <Grid.ColumnDefinitions>
-                                                        <ColumnDefinition Width="*"/>
-                                                        <ColumnDefinition Width="Auto"/>
-                                                        <ColumnDefinition Width="Auto"/>
-                                                    </Grid.ColumnDefinitions>
-                                                    <StackPanel>
-                                                        <TextBlock Text="{Binding Name}" FontWeight="SemiBold"/>
-                                                        <TextBlock FontSize="11.5" Foreground="{StaticResource TextMuted}">
-                                                            <Run Text="{Binding DueText, Mode=OneWay}"/>
-                                                            <Run Text="·"/>
-                                                            <Run Text="{Binding AssetName, Mode=OneWay}"/>
-                                                            <Run Text="·"/>
-                                                            <Run Text="{Binding StatusText, Mode=OneWay}" Foreground="{Binding StatusBrush, Mode=OneWay}"/>
-                                                        </TextBlock>
-                                                    </StackPanel>
-                                                    <TextBlock Grid.Column="1" Text="{Binding AmountText}" VerticalAlignment="Center" Margin="8,0"/>
-                                                    <Button Grid.Column="2" Content="Gir" Style="{StaticResource LinkButton}" VerticalAlignment="Center"
-                                                            Visibility="{Binding CanPay, Converter={StaticResource BoolToVisibility}}"
-                                                            ToolTip="Bu şablonla gider girişi aç"
-                                                            Command="{Binding DataContext.PayCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}"
-                                                            CommandParameter="{Binding}"/>
-                                                </Grid>
-                                            </DataTemplate>
-                                        </ItemsControl.ItemTemplate>
-                                    </ItemsControl>
-                                </StackPanel>
-                            </Border>
-
-                            <Border Style="{StaticResource Card}" Margin="0,0,0,14"
-                                    Visibility="{Binding HasBudgets, Converter={StaticResource BoolToVisibility}}">
-                                <StackPanel>
-                                    <TextBlock Text="Bütçeler" Style="{StaticResource CardTitle}"/>
-                                    <ItemsControl ItemsSource="{Binding Budgets}" ItemTemplate="{StaticResource CategoryLineTemplate}"/>
-                                </StackPanel>
-                            </Border>
-
-                            <Border Style="{StaticResource Card}" Margin="0,0,0,14"
-                                    Visibility="{Binding HasTopExpenses, Converter={StaticResource BoolToVisibility}}">
-                                <StackPanel>
-                                    <TextBlock Text="Bu ay en çok harcanan" Style="{StaticResource CardTitle}"/>
-                                    <ItemsControl ItemsSource="{Binding TopExpenses}" ItemTemplate="{StaticResource CategoryLineTemplate}"/>
-                                </StackPanel>
-                            </Border>
-                        </StackPanel>
-                    </Grid>
-                </ScrollViewer>
-            </TabItem>
-
-            <TabItem Header="Hareketler">
-                <DockPanel DataContext="{Binding Movements}" Margin="0,14,0,0">
-                    <WrapPanel DockPanel.Dock="Top" Margin="0,0,0,10">
-                        <ComboBox ItemsSource="{Binding Months}" SelectedItem="{Binding SelectedMonth}" Width="170" Margin="0,0,8,6"/>
-                        <ComboBox ItemsSource="{Binding AssetFilter}" SelectedItem="{Binding SelectedAsset}" Width="210" Margin="0,0,8,6"/>
-                        <ComboBox ItemsSource="{Binding TypeFilter}" SelectedItem="{Binding SelectedType}" Width="170" Margin="0,0,8,6"/>
-                        <TextBox Text="{Binding Search, UpdateSourceTrigger=PropertyChanged}" Tag="Ara: not, kategori, varlık…" Width="240" Margin="0,0,8,6"/>
-                        <Button Content="Filtreleri temizle" Command="{Binding ClearFiltersCommand}" Margin="0,0,8,6"/>
-                    </WrapPanel>
-                    <TextBlock DockPanel.Dock="Bottom" Text="{Binding TotalsText}" Style="{StaticResource Hint}" Margin="2,8,0,0"/>
-                    <DataGrid ItemsSource="{Binding Rows}" SelectedItem="{Binding Selected}" IsReadOnly="True"
-                              Tag="{Binding EditCommand}" MouseDoubleClick="Grid_MouseDoubleClick">
-                        <DataGrid.Columns>
-                            <DataGridTextColumn Header="Tarih" Binding="{Binding DateText}" SortMemberPath="Date" Width="100" ElementStyle="{StaticResource LeftCell}"/>
-                            <DataGridTemplateColumn Header="Tür" Width="150" SortMemberPath="TypeName">
-                                <DataGridTemplateColumn.CellTemplate>
-                                    <DataTemplate>
-                                        <TextBlock Text="{Binding TypeName}" Foreground="{Binding TypeBrush}" FontWeight="SemiBold" Style="{StaticResource LeftCell}"/>
-                                    </DataTemplate>
-                                </DataGridTemplateColumn.CellTemplate>
-                            </DataGridTemplateColumn>
-                            <DataGridTextColumn Header="Varlık" Binding="{Binding AssetText}" Width="1.6*" ElementStyle="{StaticResource LeftCell}"/>
-                            <DataGridTextColumn Header="Miktar" Binding="{Binding AmountText}" Width="1.6*" ElementStyle="{StaticResource RightCell}"/>
-                            <DataGridTemplateColumn Header="TL karşılığı" Width="1.2*" SortMemberPath="SignedValue">
-                                <DataGridTemplateColumn.CellTemplate>
-                                    <DataTemplate>
-                                        <TextBlock Text="{Binding ValueText}" Foreground="{Binding ValueBrush}" Style="{StaticResource RightCell}"/>
-                                    </DataTemplate>
-                                </DataGridTemplateColumn.CellTemplate>
-                            </DataGridTemplateColumn>
-                            <DataGridTextColumn Header="Kategori" Binding="{Binding CategoryName}" Width="*" ElementStyle="{StaticResource LeftCell}"/>
-                            <DataGridTextColumn Header="Not" Binding="{Binding Note}" Width="1.6*" ElementStyle="{StaticResource LeftCell}"/>
-                            <DataGridTemplateColumn Width="190" CanUserSort="False">
-                                <DataGridTemplateColumn.CellTemplate>
-                                    <DataTemplate>
-                                        <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
-                                            <Button Content="Düzenle" Style="{StaticResource LinkButton}" CommandParameter="{Binding}"
-                                                    Command="{Binding DataContext.EditCommand, RelativeSource={RelativeSource AncestorType=DataGrid}}"/>
-                                            <Button Content="Kopyala" Style="{StaticResource LinkButton}" CommandParameter="{Binding}" ToolTip="Aynı hareketi bugünün tarihiyle yeniden gir"
-                                                    Command="{Binding DataContext.DuplicateCommand, RelativeSource={RelativeSource AncestorType=DataGrid}}"/>
-                                            <Button Content="Sil" Style="{StaticResource LinkButton}" Foreground="{StaticResource Danger}" CommandParameter="{Binding}"
-                                                    Command="{Binding DataContext.DeleteCommand, RelativeSource={RelativeSource AncestorType=DataGrid}}"/>
-                                        </StackPanel>
-                                    </DataTemplate>
-                                </DataGridTemplateColumn.CellTemplate>
-                            </DataGridTemplateColumn>
-                        </DataGrid.Columns>
-                    </DataGrid>
-                </DockPanel>
-            </TabItem>
-
-            <TabItem Header="Aylık rapor">
-                <ScrollViewer VerticalScrollBarVisibility="Auto" DataContext="{Binding Report}">
-                    <StackPanel Margin="0,14,0,0">
-                        <DockPanel Margin="0,0,0,12">
-                            <Button DockPanel.Dock="Left" Content="◀" Command="{Binding PreviousCommand}" Padding="12,6" ToolTip="Önceki ay"/>
-                            <Button DockPanel.Dock="Left" Content="▶" Command="{Binding NextCommand}" Padding="12,6" Margin="6,0,14,0" ToolTip="Sonraki ay"/>
-                            <Button DockPanel.Dock="Right" Content="Bu ay" Command="{Binding CurrentCommand}"/>
-                            <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                                <TextBlock Text="{Binding Title}" FontSize="20" FontWeight="SemiBold" VerticalAlignment="Center"/>
-                                <TextBlock Text="{Binding PeriodText}" Style="{StaticResource Hint}" VerticalAlignment="Center" Margin="12,4,0,0"/>
+                            <!-- Ay özeti: hesap pusulası gibi alt alta, toplam çizgiyle ayrılır -->
+                            <StackPanel Margin="0,0,0,32" Visibility="{Binding HasData, Converter={StaticResource BoolToVisibility}}">
+                                <TextBlock Text="{Binding MonthTitle}" Style="{StaticResource SectionTitle}" Margin="0,0,0,8"/>
+                                <DockPanel Margin="0,4">
+                                    <TextBlock DockPanel.Dock="Right" Text="{Binding IncomeText}" Style="{StaticResource Figure}"/>
+                                    <TextBlock Text="Gelir" Foreground="{StaticResource TextSecondary}"/>
+                                </DockPanel>
+                                <DockPanel Margin="0,4">
+                                    <TextBlock DockPanel.Dock="Right" Text="{Binding ExpenseText}" Style="{StaticResource Figure}"/>
+                                    <TextBlock Text="Gider" Foreground="{StaticResource TextSecondary}"/>
+                                </DockPanel>
+                                <Border Style="{StaticResource Rule}" Margin="0,6"/>
+                                <DockPanel Margin="0,4">
+                                    <TextBlock DockPanel.Dock="Right" Text="{Binding SavingsText}" Foreground="{Binding SavingsBrush}" FontWeight="SemiBold" Style="{StaticResource Figure}"/>
+                                    <TextBlock Text="Elinde kalan" Foreground="{StaticResource TextSecondary}" ToolTip="Gelir − gider"/>
+                                </DockPanel>
+                                <DockPanel Margin="0,4">
+                                    <TextBlock DockPanel.Dock="Right" Text="{Binding ReturnsText}" Foreground="{Binding ReturnsBrush}" FontWeight="SemiBold" Style="{StaticResource Figure}"/>
+                                    <TextBlock Text="Yatırım ve kur getirisi" Foreground="{StaticResource TextSecondary}"/>
+                                </DockPanel>
                             </StackPanel>
-                        </DockPanel>
 
-                        <WrapPanel Margin="0,0,0,4">
-                            <Border Style="{StaticResource StatCard}" Background="{StaticResource Surface}" Margin="0,0,10,10" MinWidth="150">
-                                <StackPanel>
-                                    <TextBlock Text="AY BAŞI VARLIK" Style="{StaticResource StatLabel}"/>
-                                    <TextBlock Text="{Binding StartText}" FontSize="17" FontWeight="SemiBold"/>
-                                </StackPanel>
-                            </Border>
-                            <Border Style="{StaticResource StatCard}" Background="{StaticResource Surface}" Margin="0,0,10,10" MinWidth="150">
-                                <StackPanel>
-                                    <TextBlock Text="GELİR" Style="{StaticResource StatLabel}"/>
-                                    <TextBlock Text="{Binding IncomeText}" FontSize="17" FontWeight="SemiBold" Foreground="{StaticResource StatGood}"/>
-                                </StackPanel>
-                            </Border>
-                            <Border Style="{StaticResource StatCard}" Background="{StaticResource Surface}" Margin="0,0,10,10" MinWidth="150">
-                                <StackPanel>
-                                    <TextBlock Text="GİDER" Style="{StaticResource StatLabel}"/>
-                                    <TextBlock Text="{Binding ExpenseText}" FontSize="17" FontWeight="SemiBold" Foreground="{StaticResource StatBad}"/>
-                                </StackPanel>
-                            </Border>
-                            <Border Style="{StaticResource StatCard}" Background="{StaticResource Surface}" Margin="0,0,10,10" MinWidth="150">
-                                <StackPanel>
-                                    <TextBlock Text="NET TASARRUF" Style="{StaticResource StatLabel}"/>
-                                    <TextBlock Text="{Binding SavingsText}" FontSize="17" FontWeight="SemiBold" Foreground="{Binding SavingsBrush}"/>
-                                </StackPanel>
-                            </Border>
-                            <Border Style="{StaticResource StatCard}" Background="{StaticResource Surface}" Margin="0,0,10,10" MinWidth="150">
-                                <StackPanel>
-                                    <TextBlock Text="YATIRIM / KUR GETİRİSİ" Style="{StaticResource StatLabel}"/>
-                                    <TextBlock Text="{Binding ReturnsText}" FontSize="17" FontWeight="SemiBold" Foreground="{Binding ReturnsBrush}"/>
-                                </StackPanel>
-                            </Border>
-                            <Border Style="{StaticResource StatCard}" Background="{StaticResource Surface}" Margin="0,0,10,10" MinWidth="150"
-                                    Visibility="{Binding HasOpenings, Converter={StaticResource BoolToVisibility}}">
-                                <StackPanel>
-                                    <TextBlock Text="AÇILIŞ GİRİŞLERİ" Style="{StaticResource StatLabel}"/>
-                                    <TextBlock Text="{Binding OpeningsText}" FontSize="17" FontWeight="SemiBold"/>
-                                </StackPanel>
-                            </Border>
-                            <Border Style="{StaticResource StatCard}" Background="{StaticResource Surface}" Margin="0,0,10,10" MinWidth="150">
-                                <StackPanel>
-                                    <TextBlock Text="AY SONU VARLIK" Style="{StaticResource StatLabel}"/>
-                                    <TextBlock Text="{Binding EndText}" FontSize="17" FontWeight="SemiBold"/>
-                                </StackPanel>
-                            </Border>
-                            <Border Style="{StaticResource StatCard}" Background="{StaticResource Surface}" Margin="0,0,10,10" MinWidth="150">
-                                <StackPanel>
-                                    <TextBlock Text="DEĞİŞİM" Style="{StaticResource StatLabel}"/>
-                                    <TextBlock Text="{Binding ChangeText}" FontSize="17" FontWeight="SemiBold" Foreground="{Binding ChangeBrush}"/>
-                                </StackPanel>
-                            </Border>
-                        </WrapPanel>
-
-                        <Border Style="{StaticResource Card}" Margin="0,0,0,14" Background="{StaticResource AccentSoft}" BorderBrush="{StaticResource Accent}">
-                            <TextBlock Text="{Binding SummarySentence}" TextWrapping="Wrap" FontSize="13.5"/>
-                        </Border>
-
-                        <Grid Margin="0,0,0,14">
-                            <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="*"/>
-                                <ColumnDefinition Width="14"/>
-                                <ColumnDefinition Width="*"/>
-                            </Grid.ColumnDefinitions>
-                            <Border Style="{StaticResource Card}">
-                                <StackPanel>
-                                    <TextBlock Text="Giderler (kategoriye göre)" Style="{StaticResource CardTitle}"/>
-                                    <TextBlock Text="Bu dönemde gider yok.">
-                                        <TextBlock.Style>
-                                            <Style TargetType="TextBlock" BasedOn="{StaticResource Hint}">
-                                                <Style.Triggers>
-                                                    <DataTrigger Binding="{Binding HasExpenses}" Value="True">
-                                                        <Setter Property="Visibility" Value="Collapsed"/>
-                                                    </DataTrigger>
-                                                </Style.Triggers>
-                                            </Style>
-                                        </TextBlock.Style>
-                                    </TextBlock>
-                                    <ItemsControl ItemsSource="{Binding ExpenseLines}" ItemTemplate="{StaticResource CategoryLineTemplate}"/>
-                                </StackPanel>
-                            </Border>
-                            <Border Grid.Column="2" Style="{StaticResource Card}">
-                                <StackPanel>
-                                    <TextBlock Text="Gelirler (kategoriye göre)" Style="{StaticResource CardTitle}"/>
-                                    <ItemsControl ItemsSource="{Binding IncomeLines}" ItemTemplate="{StaticResource CategoryLineTemplate}"/>
-                                </StackPanel>
-                            </Border>
-                        </Grid>
-
-                        <Border Style="{StaticResource Card}" Padding="0" Margin="0,0,0,14">
-                            <StackPanel>
-                                <TextBlock Text="Varlık bazında getiri" Style="{StaticResource CardTitle}" Margin="16,14,16,2"/>
-                                <TextBlock Style="{StaticResource Hint}" Margin="16,0,16,10"
-                                           Text="Getiri = ay sonu değer − ay başı değer − ay içinde eklenen/çekilen para. PPF'e para eklemek ya da döviz almak getiri sayılmaz; yalnızca değer artışı sayılır."/>
-                                <DataGrid ItemsSource="{Binding ReturnLines}" IsReadOnly="True" BorderThickness="0" Background="Transparent">
-                                    <DataGrid.Columns>
-                                        <DataGridTemplateColumn Header="Varlık" Width="1.6*">
-                                            <DataGridTemplateColumn.CellTemplate>
-                                                <DataTemplate>
-                                                    <StackPanel Orientation="Horizontal" Margin="10,0" VerticalAlignment="Center">
-                                                        <Ellipse Width="8" Height="8" Fill="{Binding KindBrush}" Margin="0,0,8,0"/>
-                                                        <TextBlock Text="{Binding Name}" FontWeight="SemiBold"/>
-                                                    </StackPanel>
-                                                </DataTemplate>
-                                            </DataGridTemplateColumn.CellTemplate>
-                                        </DataGridTemplateColumn>
-                                        <DataGridTextColumn Header="Ay başı" Binding="{Binding StartText}" Width="*" ElementStyle="{StaticResource RightCell}"/>
-                                        <DataGridTextColumn Header="Eklenen / çekilen" Binding="{Binding FlowText}" Width="*" ElementStyle="{StaticResource RightCell}"/>
-                                        <DataGridTextColumn Header="Ay sonu" Binding="{Binding EndText}" Width="*" ElementStyle="{StaticResource RightCell}"/>
-                                        <DataGridTemplateColumn Header="Getiri" Width="*" SortMemberPath="Return">
-                                            <DataGridTemplateColumn.CellTemplate>
-                                                <DataTemplate>
-                                                    <TextBlock Text="{Binding ReturnText}" Foreground="{Binding ReturnBrush}" FontWeight="SemiBold" Style="{StaticResource RightCell}"/>
-                                                </DataTemplate>
-                                            </DataGridTemplateColumn.CellTemplate>
-                                        </DataGridTemplateColumn>
-                                        <DataGridTemplateColumn Header="%" Width="90">
-                                            <DataGridTemplateColumn.CellTemplate>
-                                                <DataTemplate>
-                                                    <TextBlock Text="{Binding PercentText}" Foreground="{Binding ReturnBrush}" Style="{StaticResource RightCell}"/>
-                                                </DataTemplate>
-                                            </DataGridTemplateColumn.CellTemplate>
-                                        </DataGridTemplateColumn>
-                                    </DataGrid.Columns>
-                                </DataGrid>
-                            </StackPanel>
-                        </Border>
-
-                        <Border Style="{StaticResource Card}" Margin="0,0,0,14">
-                            <StackPanel>
-                                <TextBlock Text="Son 12 ay · toplam varlık" Style="{StaticResource CardTitle}"/>
-                                <ItemsControl ItemsSource="{Binding Trend}" Height="190">
-                                    <ItemsControl.ItemsPanel>
-                                        <ItemsPanelTemplate>
-                                            <UniformGrid Rows="1"/>
-                                        </ItemsPanelTemplate>
-                                    </ItemsControl.ItemsPanel>
+                            <StackPanel Margin="0,0,0,28" Visibility="{Binding HasUpcoming, Converter={StaticResource BoolToVisibility}}">
+                                <TextBlock Text="Tekrarlayan ödemeler" Style="{StaticResource SectionTitle}"/>
+                                <TextBlock Text="{Binding UpcomingSummary}" Style="{StaticResource Hint}" Margin="0,0,0,8"/>
+                                <ItemsControl ItemsSource="{Binding Upcoming}" Focusable="False">
                                     <ItemsControl.ItemTemplate>
                                         <DataTemplate>
-                                            <Grid Margin="4,0" ToolTip="{Binding Tooltip}" Background="Transparent">
-                                                <Grid.RowDefinitions>
-                                                    <RowDefinition Height="Auto"/>
-                                                    <RowDefinition Height="*"/>
-                                                    <RowDefinition Height="Auto"/>
-                                                </Grid.RowDefinitions>
-                                                <TextBlock Text="{Binding CompactText}" FontSize="11" Foreground="{StaticResource TextSecondary}"
-                                                           HorizontalAlignment="Center" Margin="0,0,0,4"/>
-                                                <Grid Grid.Row="1">
-                                                    <Grid.RowDefinitions>
-                                                        <RowDefinition Height="{Binding Rest}"/>
-                                                        <RowDefinition Height="{Binding Fill}"/>
-                                                    </Grid.RowDefinitions>
-                                                    <Border Grid.RowSpan="2" Background="{StaticResource BarTrack}" CornerRadius="4,4,0,0"/>
-                                                    <Border Grid.Row="1" Background="{StaticResource Accent}" CornerRadius="4,4,0,0"/>
-                                                </Grid>
-                                                <TextBlock Grid.Row="2" Text="{Binding Label}" FontSize="11" Foreground="{StaticResource TextMuted}"
-                                                           HorizontalAlignment="Center" Margin="0,6,0,0"/>
+                                            <Grid Margin="0,6" ToolTip="{Binding AssetName}">
+                                                <Grid.ColumnDefinitions>
+                                                    <ColumnDefinition Width="*"/>
+                                                    <ColumnDefinition Width="Auto"/>
+                                                    <ColumnDefinition Width="Auto"/>
+                                                </Grid.ColumnDefinitions>
+                                                <StackPanel>
+                                                    <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis"/>
+                                                    <TextBlock FontSize="12" Foreground="{StaticResource TextMuted}" Margin="0,1,0,0">
+                                                        <Run Text="{Binding DueText, Mode=OneWay}"/>
+                                                        <Run Text=" "/>
+                                                        <Run Text="{Binding StatusText, Mode=OneWay}" Foreground="{Binding StatusBrush, Mode=OneWay}"/>
+                                                    </TextBlock>
+                                                </StackPanel>
+                                                <TextBlock Grid.Column="1" Text="{Binding AmountText}" Style="{StaticResource Figure}" Margin="8,0,0,0"/>
+                                                <Button Grid.Column="2" Content="Öde" Padding="10,4,10,5" Margin="10,0,0,0" VerticalAlignment="Center"
+                                                        Visibility="{Binding CanPay, Converter={StaticResource BoolToVisibility}}"
+                                                        ToolTip="Bu şablonla gider girişi aç"
+                                                        Command="{Binding DataContext.PayCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}"
+                                                        CommandParameter="{Binding}"/>
                                             </Grid>
                                         </DataTemplate>
                                     </ItemsControl.ItemTemplate>
                                 </ItemsControl>
                             </StackPanel>
-                        </Border>
 
-                        <Border Style="{StaticResource Card}" Padding="0" Margin="0,0,0,14">
-                            <StackPanel>
-                                <TextBlock Text="Son 12 ay · özet tablo" Style="{StaticResource CardTitle}" Margin="16,14,16,10"/>
-                                <DataGrid ItemsSource="{Binding Trend}" IsReadOnly="True" BorderThickness="0" Background="Transparent" CanUserSortColumns="False">
-                                    <DataGrid.Columns>
-                                        <DataGridTextColumn Header="Ay" Binding="{Binding Label}" Width="*" ElementStyle="{StaticResource LeftCell}"/>
-                                        <DataGridTextColumn Header="Ay sonu varlık" Binding="{Binding NetWorthText}" Width="1.3*" ElementStyle="{StaticResource RightCell}"/>
-                                        <DataGridTextColumn Header="Gelir" Binding="{Binding IncomeText}" Width="1.2*" ElementStyle="{StaticResource RightCell}"/>
-                                        <DataGridTextColumn Header="Gider" Binding="{Binding ExpenseText}" Width="1.2*" ElementStyle="{StaticResource RightCell}"/>
-                                        <DataGridTemplateColumn Header="Net" Width="1.2*">
-                                            <DataGridTemplateColumn.CellTemplate>
-                                                <DataTemplate>
-                                                    <TextBlock Text="{Binding SavingsText}" Foreground="{Binding SavingsBrush}" Style="{StaticResource RightCell}"/>
-                                                </DataTemplate>
-                                            </DataGridTemplateColumn.CellTemplate>
-                                        </DataGridTemplateColumn>
-                                        <DataGridTemplateColumn Header="Getiri" Width="1.2*">
-                                            <DataGridTemplateColumn.CellTemplate>
-                                                <DataTemplate>
-                                                    <TextBlock Text="{Binding ReturnsText}" Foreground="{Binding ReturnsBrush}" Style="{StaticResource RightCell}"/>
-                                                </DataTemplate>
-                                            </DataGridTemplateColumn.CellTemplate>
-                                        </DataGridTemplateColumn>
-                                    </DataGrid.Columns>
-                                </DataGrid>
+                            <StackPanel Margin="0,0,0,18" Visibility="{Binding HasBudgets, Converter={StaticResource BoolToVisibility}}">
+                                <TextBlock Text="Bütçeler" Style="{StaticResource SectionTitle}" Margin="0,0,0,12"/>
+                                <ItemsControl ItemsSource="{Binding Budgets}" ItemTemplate="{StaticResource CategoryLineTemplate}" Focusable="False"/>
                             </StackPanel>
-                        </Border>
+
+                            <StackPanel Visibility="{Binding HasTopExpenses, Converter={StaticResource BoolToVisibility}}">
+                                <TextBlock Text="En çok harcanan" Style="{StaticResource SectionTitle}" Margin="0,0,0,12"/>
+                                <ItemsControl ItemsSource="{Binding TopExpenses}" ItemTemplate="{StaticResource CategoryLineTemplate}" Focusable="False"/>
+                            </StackPanel>
+                        </StackPanel>
+                    </Grid>
+                </StackPanel>
+            </ScrollViewer>
+        </TabItem>
+
+        <TabItem Header="Hareketler" Tag="&#xE8FD;">
+            <DockPanel DataContext="{Binding Movements}" Margin="32,0,32,0">
+                <WrapPanel DockPanel.Dock="Top" Margin="0,0,0,8">
+                    <TextBox Text="{Binding Search, UpdateSourceTrigger=PropertyChanged}" Tag="Not, kategori ya da varlık ara" Width="212" Margin="0,0,8,6"/>
+                    <ComboBox ItemsSource="{Binding Months}" SelectedItem="{Binding SelectedMonth}" Width="146" Margin="0,0,8,6"/>
+                    <ComboBox ItemsSource="{Binding AssetFilter}" SelectedItem="{Binding SelectedAsset}" Width="172" Margin="0,0,8,6"/>
+                    <ComboBox ItemsSource="{Binding TypeFilter}" SelectedItem="{Binding SelectedType}" Width="146" Margin="0,0,8,6"/>
+                    <Button Content="Temizle" Command="{Binding ClearFiltersCommand}" Style="{StaticResource LinkButton}" Margin="0,0,0,6" ToolTip="Filtreleri temizle"/>
+                </WrapPanel>
+                <Border DockPanel.Dock="Bottom" BorderBrush="{StaticResource Border}" BorderThickness="0,1,0,0" Padding="0,10,0,0">
+                    <TextBlock Text="{Binding TotalsText}" Foreground="{StaticResource TextSecondary}"/>
+                </Border>
+                <DataGrid ItemsSource="{Binding Rows}" SelectedItem="{Binding Selected}" IsReadOnly="True" Margin="-12,0"
+                          Tag="{Binding EditCommand}" MouseDoubleClick="Grid_MouseDoubleClick">
+                    <DataGrid.Columns>
+                        <DataGridTextColumn Header="Tarih" Binding="{Binding DateText}" SortMemberPath="Date" Width="98" ElementStyle="{StaticResource MutedCell}"/>
+                        <DataGridTextColumn Header="Tür" Binding="{Binding TypeName}" Width="134" ElementStyle="{StaticResource LeftCell}"/>
+                        <DataGridTextColumn Header="Kategori" Binding="{Binding CategoryName}" Width="1.1*" MinWidth="90" ElementStyle="{StaticResource LeftCell}"/>
+                        <DataGridTextColumn Header="Varlık" Binding="{Binding AssetText}" Width="1.5*" ElementStyle="{StaticResource MutedCell}"/>
+                        <DataGridTemplateColumn Header="Ayrıntı" Width="2*" SortMemberPath="Note">
+                            <DataGridTemplateColumn.CellTemplate>
+                                <DataTemplate>
+                                    <TextBlock Text="{Binding Note}" ToolTip="{Binding NoteTip}" Style="{StaticResource MutedCell}"/>
+                                </DataTemplate>
+                            </DataGridTemplateColumn.CellTemplate>
+                        </DataGridTemplateColumn>
+                        <DataGridTemplateColumn Header="Tutar" Width="1.1*" MinWidth="126" SortMemberPath="SignedValue" HeaderStyle="{StaticResource RightHeader}">
+                            <DataGridTemplateColumn.CellTemplate>
+                                <DataTemplate>
+                                    <TextBlock Text="{Binding ValueText}" Foreground="{Binding ValueBrush}" Style="{StaticResource RightCell}"/>
+                                </DataTemplate>
+                            </DataGridTemplateColumn.CellTemplate>
+                        </DataGridTemplateColumn>
+                        <DataGridTemplateColumn Width="104" CanUserSort="False">
+                            <DataGridTemplateColumn.CellTemplate>
+                                <DataTemplate>
+                                    <StackPanel Style="{StaticResource RowActions}">
+                                        <Button Content="&#xE70F;" Style="{StaticResource IconButton}" CommandParameter="{Binding}" ToolTip="Düzenle" AutomationProperties.Name="Düzenle"
+                                                Command="{Binding DataContext.EditCommand, RelativeSource={RelativeSource AncestorType=DataGrid}}"/>
+                                        <Button Content="&#xE8C8;" Style="{StaticResource IconButton}" CommandParameter="{Binding}" ToolTip="Kopyala: aynı hareketi bugünün tarihiyle yeniden gir" AutomationProperties.Name="Kopyala"
+                                                Command="{Binding DataContext.DuplicateCommand, RelativeSource={RelativeSource AncestorType=DataGrid}}"/>
+                                        <Button Content="&#xE74D;" Style="{StaticResource DangerIconButton}" CommandParameter="{Binding}" ToolTip="Sil" AutomationProperties.Name="Sil"
+                                                Command="{Binding DataContext.DeleteCommand, RelativeSource={RelativeSource AncestorType=DataGrid}}"/>
+                                    </StackPanel>
+                                </DataTemplate>
+                            </DataGridTemplateColumn.CellTemplate>
+                        </DataGridTemplateColumn>
+                    </DataGrid.Columns>
+                </DataGrid>
+            </DockPanel>
+        </TabItem>
+
+        <TabItem Header="Aylık rapor" Tag="&#xE9D2;">
+            <ScrollViewer VerticalScrollBarVisibility="Auto" DataContext="{Binding Report}" Focusable="False">
+                <StackPanel Margin="32,0,32,16">
+                    <DockPanel Margin="0,0,0,8">
+                        <Button DockPanel.Dock="Left" Content="&#xE76B;" Command="{Binding PreviousCommand}" Style="{StaticResource IconButton}" Margin="-6,0,2,0" ToolTip="Önceki ay"/>
+                        <Button DockPanel.Dock="Left" Content="&#xE76C;" Command="{Binding NextCommand}" Style="{StaticResource IconButton}" Margin="0,0,10,0" ToolTip="Sonraki ay"/>
+                        <Button DockPanel.Dock="Right" Content="Bu ay" Command="{Binding CurrentCommand}" Style="{StaticResource LinkButton}"/>
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock Text="{Binding Title}" FontFamily="{StaticResource DisplayFont}" FontSize="18" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                            <TextBlock Text="{Binding PeriodText}" Foreground="{StaticResource TextMuted}" VerticalAlignment="Center" Margin="12,3,0,0"/>
+                        </StackPanel>
+                    </DockPanel>
+                    <TextBlock Text="{Binding SummarySentence}" TextWrapping="Wrap" Foreground="{StaticResource TextSecondary}" Margin="0,0,0,20"/>
+
+                    <!-- Ay başından ay sonuna giden hesap tek satırda -->
+                    <Border BorderBrush="{StaticResource Border}" BorderThickness="0,1" Padding="0,14" Margin="0,0,0,32">
+                        <UniformGrid Rows="1">
+                            <UniformGrid.Resources>
+                                <Style x:Key="Term" TargetType="TextBlock" BasedOn="{StaticResource Hint}">
+                                    <Setter Property="Margin" Value="0,0,0,3"/>
+                                    <Setter Property="TextWrapping" Value="NoWrap"/>
+                                </Style>
+                                <Style x:Key="TermValue" TargetType="TextBlock">
+                                    <Setter Property="FontFamily" Value="{StaticResource DisplayFont}"/>
+                                    <Setter Property="FontSize" Value="17"/>
+                                    <Setter Property="FontWeight" Value="SemiBold"/>
+                                </Style>
+                                <Style TargetType="Viewbox">
+                                    <Setter Property="StretchDirection" Value="DownOnly"/>
+                                    <Setter Property="HorizontalAlignment" Value="Left"/>
+                                    <Setter Property="Margin" Value="0,0,12,0"/>
+                                </Style>
+                            </UniformGrid.Resources>
+                            <StackPanel>
+                                <TextBlock Text="Ay başı" Style="{StaticResource Term}"/>
+                                <Viewbox><TextBlock Text="{Binding StartText}" Style="{StaticResource TermValue}"/></Viewbox>
+                            </StackPanel>
+                            <StackPanel Visibility="{Binding HasOpenings, Converter={StaticResource BoolToVisibility}}">
+                                <TextBlock Text="+ Açılış girişi" Style="{StaticResource Term}"/>
+                                <Viewbox><TextBlock Text="{Binding OpeningsText}" Style="{StaticResource TermValue}"/></Viewbox>
+                            </StackPanel>
+                            <StackPanel>
+                                <TextBlock Text="+ Gelir" Style="{StaticResource Term}"/>
+                                <Viewbox><TextBlock Text="{Binding IncomeText}" Style="{StaticResource TermValue}"/></Viewbox>
+                            </StackPanel>
+                            <StackPanel>
+                                <TextBlock Text="− Gider" Style="{StaticResource Term}"/>
+                                <Viewbox><TextBlock Text="{Binding ExpenseText}" Style="{StaticResource TermValue}"/></Viewbox>
+                            </StackPanel>
+                            <StackPanel>
+                                <TextBlock Text="± Getiri" Style="{StaticResource Term}"/>
+                                <Viewbox><TextBlock Text="{Binding ReturnsText}" Foreground="{Binding ReturnsBrush}" Style="{StaticResource TermValue}"/></Viewbox>
+                            </StackPanel>
+                            <StackPanel>
+                                <TextBlock Text="= Ay sonu" Style="{StaticResource Term}"/>
+                                <Viewbox><TextBlock Text="{Binding EndText}" Style="{StaticResource TermValue}"/></Viewbox>
+                            </StackPanel>
+                        </UniformGrid>
+                    </Border>
+
+                    <Grid Margin="0,0,0,20">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*"/>
+                            <ColumnDefinition Width="48"/>
+                            <ColumnDefinition Width="*"/>
+                        </Grid.ColumnDefinitions>
+                        <StackPanel>
+                            <TextBlock Text="Giderler" Style="{StaticResource SectionTitle}" Margin="0,0,0,12"/>
+                            <TextBlock Text="Bu dönemde gider yok.">
+                                <TextBlock.Style>
+                                    <Style TargetType="TextBlock" BasedOn="{StaticResource Hint}">
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding HasExpenses}" Value="True">
+                                                <Setter Property="Visibility" Value="Collapsed"/>
+                                            </DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </TextBlock.Style>
+                            </TextBlock>
+                            <ItemsControl ItemsSource="{Binding ExpenseLines}" ItemTemplate="{StaticResource CategoryLineTemplate}" Focusable="False"/>
+                        </StackPanel>
+                        <StackPanel Grid.Column="2">
+                            <TextBlock Text="Gelirler" Style="{StaticResource SectionTitle}" Margin="0,0,0,12"/>
+                            <TextBlock Text="Bu dönemde gelir yok.">
+                                <TextBlock.Style>
+                                    <Style TargetType="TextBlock" BasedOn="{StaticResource Hint}">
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding HasIncomes}" Value="True">
+                                                <Setter Property="Visibility" Value="Collapsed"/>
+                                            </DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </TextBlock.Style>
+                            </TextBlock>
+                            <ItemsControl ItemsSource="{Binding IncomeLines}" ItemTemplate="{StaticResource CategoryLineTemplate}" Focusable="False"/>
+                        </StackPanel>
+                    </Grid>
+
+                    <StackPanel Margin="0,0,0,36" Visibility="{Binding HasReturns, Converter={StaticResource BoolToVisibility}}">
+                        <TextBlock Text="Varlık bazında getiri" Style="{StaticResource SectionTitle}"/>
+                        <TextBlock Style="{StaticResource Hint}" Margin="0,0,0,8" MaxWidth="760" HorizontalAlignment="Left"
+                                   Text="Ay sonu değerinden ay başı değeri ve ay içinde eklenen ya da çekilen para düşülür. Fona para eklemek ya da döviz almak getiri sayılmaz."/>
+                        <DataGrid ItemsSource="{Binding ReturnLines}" Style="{StaticResource PageGrid}" Margin="-12,0">
+                            <DataGrid.Columns>
+                                <DataGridTemplateColumn Header="Varlık" Width="1.6*" SortMemberPath="Name">
+                                    <DataGridTemplateColumn.CellTemplate>
+                                        <DataTemplate>
+                                            <DockPanel Margin="12,0">
+                                                <Border Width="8" Height="8" CornerRadius="2" Background="{Binding KindBrush}" Margin="0,1,10,0"/>
+                                                <TextBlock Text="{Binding Name}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
+                                            </DockPanel>
+                                        </DataTemplate>
+                                    </DataGridTemplateColumn.CellTemplate>
+                                </DataGridTemplateColumn>
+                                <DataGridTextColumn Header="Ay başı" Binding="{Binding StartText}" Width="*" SortMemberPath="StartValue" HeaderStyle="{StaticResource RightHeader}" ElementStyle="{StaticResource MutedRightCell}"/>
+                                <DataGridTextColumn Header="Eklenen / çekilen" Binding="{Binding FlowText}" Width="*" SortMemberPath="NetFlow" HeaderStyle="{StaticResource RightHeader}" ElementStyle="{StaticResource MutedRightCell}"/>
+                                <DataGridTextColumn Header="Ay sonu" Binding="{Binding EndText}" Width="*" SortMemberPath="EndValue" HeaderStyle="{StaticResource RightHeader}" ElementStyle="{StaticResource RightCell}"/>
+                                <DataGridTemplateColumn Header="Getiri" Width="*" SortMemberPath="Return" HeaderStyle="{StaticResource RightHeader}">
+                                    <DataGridTemplateColumn.CellTemplate>
+                                        <DataTemplate>
+                                            <TextBlock Text="{Binding ReturnText}" Foreground="{Binding ReturnBrush}" Style="{StaticResource RightCell}"/>
+                                        </DataTemplate>
+                                    </DataGridTemplateColumn.CellTemplate>
+                                </DataGridTemplateColumn>
+                                <DataGridTemplateColumn Header="Oran" Width="90" HeaderStyle="{StaticResource RightHeader}">
+                                    <DataGridTemplateColumn.CellTemplate>
+                                        <DataTemplate>
+                                            <TextBlock Text="{Binding PercentText}" Foreground="{Binding ReturnBrush}" Style="{StaticResource RightCell}"/>
+                                        </DataTemplate>
+                                    </DataGridTemplateColumn.CellTemplate>
+                                </DataGridTemplateColumn>
+                            </DataGrid.Columns>
+                        </DataGrid>
+                    </StackPanel>
+
+                    <DockPanel Margin="0,0,0,14">
+                        <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+                            <Border Width="8" Height="8" CornerRadius="2" Background="{StaticResource StatGood}" Margin="0,1,7,0"/>
+                            <TextBlock Text="Gelir" Foreground="{StaticResource TextSecondary}" Margin="0,0,18,0"/>
+                            <Border Width="8" Height="8" CornerRadius="2" Background="{StaticResource ExpenseBar}" Margin="0,1,7,0"/>
+                            <TextBlock Text="Gider" Foreground="{StaticResource TextSecondary}"/>
+                        </StackPanel>
+                        <TextBlock Text="Aylara göre" Style="{StaticResource SectionTitle}" Margin="0"/>
+                    </DockPanel>
+                    <controls:MonthFlowChart Height="190" Items="{Binding Trend}" Margin="0,0,0,24"
+                                             IncomeBrush="{StaticResource StatGood}" ExpenseBrush="{StaticResource ExpenseBar}"
+                                             GridBrush="{StaticResource GridLine}" LabelBrush="{StaticResource TextMuted}" HoverBrush="{StaticResource Surface}"/>
+
+                    <DataGrid ItemsSource="{Binding TrendRows}" Style="{StaticResource PageGrid}" CanUserSortColumns="False" Margin="-12,0" RowHeight="34">
+                        <DataGrid.Columns>
+                            <DataGridTextColumn Header="Ay" Binding="{Binding Label}" Width="*" ElementStyle="{StaticResource LeftCell}"/>
+                            <DataGridTextColumn Header="Ay sonu varlık" Binding="{Binding NetWorthText}" Width="1.3*" HeaderStyle="{StaticResource RightHeader}" ElementStyle="{StaticResource RightCell}"/>
+                            <DataGridTextColumn Header="Gelir" Binding="{Binding IncomeText}" Width="1.2*" HeaderStyle="{StaticResource RightHeader}" ElementStyle="{StaticResource MutedRightCell}"/>
+                            <DataGridTextColumn Header="Gider" Binding="{Binding ExpenseText}" Width="1.2*" HeaderStyle="{StaticResource RightHeader}" ElementStyle="{StaticResource MutedRightCell}"/>
+                            <DataGridTemplateColumn Header="Kalan" Width="1.2*" HeaderStyle="{StaticResource RightHeader}">
+                                <DataGridTemplateColumn.CellTemplate>
+                                    <DataTemplate>
+                                        <TextBlock Text="{Binding SavingsText}" Foreground="{Binding SavingsBrush}" Style="{StaticResource RightCell}"/>
+                                    </DataTemplate>
+                                </DataGridTemplateColumn.CellTemplate>
+                            </DataGridTemplateColumn>
+                            <DataGridTemplateColumn Header="Getiri" Width="1.2*" HeaderStyle="{StaticResource RightHeader}">
+                                <DataGridTemplateColumn.CellTemplate>
+                                    <DataTemplate>
+                                        <TextBlock Text="{Binding ReturnsText}" Foreground="{Binding ReturnsBrush}" Style="{StaticResource RightCell}"/>
+                                    </DataTemplate>
+                                </DataGridTemplateColumn.CellTemplate>
+                            </DataGridTemplateColumn>
+                        </DataGrid.Columns>
+                    </DataGrid>
+                </StackPanel>
+            </ScrollViewer>
+        </TabItem>
+
+        <TabItem Header="Varlıklar" Tag="&#xE825;">
+            <DockPanel DataContext="{Binding Assets}" Margin="32,0,32,0">
+                <DockPanel DockPanel.Dock="Top" Margin="0,0,0,12">
+                    <Button DockPanel.Dock="Left" Content="Varlık ekle" Command="{Binding AddCommand}"/>
+                    <CheckBox DockPanel.Dock="Left" Content="Arşivdekileri göster" IsChecked="{Binding ShowArchived}" VerticalAlignment="Center" Margin="16,0,0,0"/>
+                    <TextBlock Style="{StaticResource Hint}" VerticalAlignment="Center" Margin="28,0,0,0"
+                               Text="Fonun değerini ara sıra &quot;Değer güncelle&quot; ile gir; fark getiri sayılır. Banka ve nakitte &quot;Bakiye eşitle&quot; farkı gider ya da gelir yazar."/>
+                </DockPanel>
+                <DataGrid ItemsSource="{Binding Rows}" SelectedItem="{Binding Selected}" IsReadOnly="True" Margin="-12,0"
+                          Tag="{Binding EditCommand}" MouseDoubleClick="Grid_MouseDoubleClick">
+                    <DataGrid.Columns>
+                        <DataGridTemplateColumn Header="Varlık" Width="2.6*" MinWidth="150" SortMemberPath="Asset.Name">
+                            <DataGridTemplateColumn.CellTemplate>
+                                <DataTemplate>
+                                    <DockPanel Margin="12,0">
+                                        <Border Width="8" Height="8" CornerRadius="2" Background="{Binding KindBrush}" Margin="0,1,10,0"/>
+                                        <TextBlock VerticalAlignment="Center" TextTrimming="CharacterEllipsis" ToolTip="{Binding DetailText}">
+                                            <Run Text="{Binding Name, Mode=OneWay}"/>
+                                            <Run Text=" "/>
+                                            <Run Text="{Binding DetailText, Mode=OneWay}" Foreground="{StaticResource TextMuted}" FontSize="12"/>
+                                        </TextBlock>
+                                    </DockPanel>
+                                </DataTemplate>
+                            </DataGridTemplateColumn.CellTemplate>
+                        </DataGridTemplateColumn>
+                        <DataGridTextColumn Header="Yatırılan" Binding="{Binding CostText}" Width="*" MinWidth="116" SortMemberPath="CostTry" HeaderStyle="{StaticResource RightHeader}" ElementStyle="{StaticResource MutedRightCell}"/>
+                        <DataGridTextColumn Header="Değer" Binding="{Binding ValueText}" Width="*" MinWidth="116" SortMemberPath="ValueTry" HeaderStyle="{StaticResource RightHeader}" ElementStyle="{StaticResource RightCell}"/>
+                        <DataGridTemplateColumn Header="Kâr / zarar" Width="1.4*" MinWidth="180" SortMemberPath="GainTry" HeaderStyle="{StaticResource RightHeader}">
+                            <DataGridTemplateColumn.CellTemplate>
+                                <DataTemplate>
+                                    <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="12,0">
+                                        <TextBlock Text="{Binding GainText}" Foreground="{Binding GainBrush}" Style="{StaticResource Figure}"/>
+                                        <TextBlock Text="{Binding GainPercentText}" Foreground="{Binding GainBrush}" Style="{StaticResource Figure}" MinWidth="62" TextAlignment="Right"/>
+                                    </StackPanel>
+                                </DataTemplate>
+                            </DataGridTemplateColumn.CellTemplate>
+                        </DataGridTemplateColumn>
+                        <DataGridTemplateColumn Width="232" CanUserSort="False">
+                            <DataGridTemplateColumn.CellTemplate>
+                                <DataTemplate>
+                                    <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+                                        <Button Content="{Binding RevalueText}" Style="{StaticResource LinkButton}" CommandParameter="{Binding}"
+                                                Command="{Binding DataContext.RevalueCommand, RelativeSource={RelativeSource AncestorType=DataGrid}}"/>
+                                        <StackPanel Style="{StaticResource RowActions}">
+                                        <Button Content="&#xE70F;" Style="{StaticResource IconButton}" CommandParameter="{Binding}" ToolTip="Düzenle" AutomationProperties.Name="Düzenle"
+                                                Command="{Binding DataContext.EditCommand, RelativeSource={RelativeSource AncestorType=DataGrid}}"/>
+                                        <Button Content="&#xE7B8;" Style="{StaticResource IconButton}" CommandParameter="{Binding}" AutomationProperties.Name="Arşiv" ToolTip="Arşive al / arşivden çıkar"
+                                                Command="{Binding DataContext.ArchiveCommand, RelativeSource={RelativeSource AncestorType=DataGrid}}"/>
+                                        <Button Content="&#xE74D;" Style="{StaticResource DangerIconButton}" CommandParameter="{Binding}" ToolTip="Sil" AutomationProperties.Name="Sil"
+                                                Command="{Binding DataContext.DeleteCommand, RelativeSource={RelativeSource AncestorType=DataGrid}}"/>
+                                        </StackPanel>
+                                    </StackPanel>
+                                </DataTemplate>
+                            </DataGridTemplateColumn.CellTemplate>
+                        </DataGridTemplateColumn>
+                    </DataGrid.Columns>
+                </DataGrid>
+            </DockPanel>
+        </TabItem>
+
+        <TabItem Header="Takip" Tag="&#xE7B3;" controls:Nav.Badge="{Binding Watch.Badge}">
+            <Grid DataContext="{Binding Watch}" Margin="32,0,32,0">
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto"/>
+                    <RowDefinition Height="Auto"/>
+                    <RowDefinition Height="*"/>
+                </Grid.RowDefinitions>
+
+                <Grid Margin="0,0,0,12">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*"/>
+                        <ColumnDefinition Width="Auto"/>
+                    </Grid.ColumnDefinitions>
+                    <ListBox ItemsSource="{Binding Filters}" SelectedItem="{Binding Filter}" Style="{StaticResource SegmentList}" Margin="-10,0,16,0"
+                             VerticalAlignment="Center" AutomationProperties.Name="Takip edilen hisseler"
+                             Visibility="{Binding HasStocks, Converter={StaticResource BoolToVisibility}}">
+                        <ListBox.ItemsPanel>
+                            <ItemsPanelTemplate>
+                                <WrapPanel/>
+                            </ItemsPanelTemplate>
+                        </ListBox.ItemsPanel>
+                    </ListBox>
+                    <StackPanel x:Name="AddPanel" Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Top">
+                        <TextBox x:Name="StockBox" Text="{Binding Query, UpdateSourceTrigger=PropertyChanged}" Tag="Hisse kodu ya da şirket adı" Width="260" Margin="0,0,8,0">
+                            <TextBox.InputBindings>
+                                <KeyBinding Key="Enter" Command="{Binding AddCommand}"/>
+                                <KeyBinding Key="Escape" Command="{Binding ClearQueryCommand}"/>
+                            </TextBox.InputBindings>
+                        </TextBox>
+                        <Button Content="Takibe al" Command="{Binding AddCommand}"/>
+                    </StackPanel>
+                </Grid>
+
+                <!-- Yazarken çıkan öneriler; sayfanın üstüne biner -->
+                <Border Grid.RowSpan="3" Panel.ZIndex="10" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,40,0,0"
+                        Width="{Binding ActualWidth, ElementName=AddPanel}" Background="{StaticResource SurfaceAlt}" BorderBrush="{StaticResource BorderStrong}" BorderThickness="1"
+                        CornerRadius="6" Padding="4" Visibility="{Binding IsSuggesting, Converter={StaticResource BoolToVisibility}}">
+                    <StackPanel>
+                        <ItemsControl ItemsSource="{Binding Suggestions}" Focusable="False">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <Button Style="{StaticResource FeedRow}" CommandParameter="{Binding}" AutomationProperties.Name="{Binding Code}"
+                                            Command="{Binding DataContext.PickCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}">
+                                        <DockPanel>
+                                            <TextBlock Text="{Binding Code}" Width="62" FontWeight="SemiBold"/>
+                                            <TextBlock Text="{Binding DisplayTitle}" Foreground="{StaticResource TextSecondary}" TextTrimming="CharacterEllipsis"/>
+                                        </DockPanel>
+                                    </Button>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                        <TextBlock Text="{Binding SuggestHint}" Style="{StaticResource Hint}" Margin="10,7"
+                                   Visibility="{Binding HasSuggestHint, Converter={StaticResource BoolToVisibility}}"/>
+                    </StackPanel>
+                </Border>
+
+                <Border Grid.Row="1" Grid.RowSpan="2" Style="{StaticResource Card}" HorizontalAlignment="Left" VerticalAlignment="Top" MaxWidth="560"
+                        Visibility="{Binding IsEmpty, Converter={StaticResource BoolToVisibility}}">
+                    <StackPanel>
+                        <TextBlock Text="Takip ettiğin hisse yok" Style="{StaticResource SectionTitle}"/>
+                        <TextBlock Style="{StaticResource Hint}" Margin="0,4,0,0"
+                                   Text="Sağ üstteki kutuya hisse kodunu ya da şirket adını yaz (örnek: FENER) ve Takibe al'a bas. Program açıkken KAP bildirimleri ve haber başlıkları burada listelenir; tıklayınca kaynağı tarayıcıda açılır."/>
+                        <TextBlock Style="{StaticResource Hint}" Margin="0,8,0,0"
+                                   Text="Burası varlıklarından ayrıdır: toplamını etkilemez. İnternete yalnızca hisse kodu ve adı gider."/>
+                    </StackPanel>
+                </Border>
+
+                <StackPanel Grid.Row="1" Margin="0,0,0,6" Visibility="{Binding HasStocks, Converter={StaticResource BoolToVisibility}}">
+                    <DockPanel Margin="0,0,0,6" Visibility="{Binding HasSelected, Converter={StaticResource BoolToVisibility}}">
+                        <Button DockPanel.Dock="Right" Content="Takipten çıkar" Style="{StaticResource LinkButton}" Command="{Binding RemoveCommand}" Margin="0,0,-8,0"/>
+                        <Button DockPanel.Dock="Right" Content="Haber adını değiştir" Style="{StaticResource LinkButton}" Command="{Binding RenameCommand}"/>
+                        <TextBlock VerticalAlignment="Center" TextTrimming="CharacterEllipsis">
+                            <Run Text="{Binding Selected.Title, Mode=OneWay}" FontWeight="SemiBold"/>
+                            <Run Text=" "/>
+                            <Run Text="Haberlerde aranan:" Foreground="{StaticResource TextMuted}" FontSize="12"/>
+                            <Run Text="{Binding Selected.NewsName, Mode=OneWay}" Foreground="{StaticResource TextMuted}" FontSize="12"/>
+                        </TextBlock>
+                    </DockPanel>
+                    <DockPanel>
+                        <Button DockPanel.Dock="Left" Content="&#xE72C;" Style="{StaticResource IconButton}" Margin="-7,0,4,0" ToolTip="Şimdi bak (F5)" AutomationProperties.Name="Şimdi bak"
+                                Command="{Binding CheckCommand}"/>
+                        <TextBlock Style="{StaticResource Hint}" VerticalAlignment="Center">
+                            <Run Text="{Binding CheckedText, Mode=OneWay}"/>
+                            <Run Text="Başlıklar kaynağından olduğu gibi gelir, yatırım tavsiyesi değildir."/>
+                        </TextBlock>
+                    </DockPanel>
+                    <TextBlock Text="{Binding Warning}" Foreground="{StaticResource StatWarn}" FontSize="12" TextWrapping="Wrap" Margin="0,4,0,0"
+                               Visibility="{Binding HasWarning, Converter={StaticResource BoolToVisibility}}"/>
+                </StackPanel>
+
+                <Grid Grid.Row="2" Margin="0,8,0,0" Visibility="{Binding HasStocks, Converter={StaticResource BoolToVisibility}}">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*"/>
+                        <ColumnDefinition Width="36"/>
+                        <ColumnDefinition Width="*"/>
+                    </Grid.ColumnDefinitions>
+
+                    <DockPanel>
+                        <TextBlock DockPanel.Dock="Top" Margin="0,0,0,2">
+                            <Run Text="KAP bildirimleri" FontFamily="{StaticResource DisplayFont}" FontSize="15" FontWeight="SemiBold"/>
+                            <Run Text=" resmî kaynak" Foreground="{StaticResource TextMuted}" FontSize="12"/>
+                        </TextBlock>
+                        <TextBlock DockPanel.Dock="Top" Text="Son 30 günde bildirim yok." Style="{StaticResource Hint}" Margin="0,8,0,0"
+                                   Visibility="{Binding HasNoKap, Converter={StaticResource BoolToVisibility}}"/>
+                        <ScrollViewer VerticalScrollBarVisibility="Auto" Focusable="False" Padding="0,0,8,16" Margin="-11,0,0,0">
+                            <ItemsControl ItemsSource="{Binding KapRows}" ItemTemplate="{StaticResource FeedItem}" Focusable="False" Margin="11,0,0,0"/>
+                        </ScrollViewer>
+                    </DockPanel>
+
+                    <DockPanel Grid.Column="2">
+                        <TextBlock DockPanel.Dock="Top" Margin="0,0,0,2">
+                            <Run Text="Haberler" FontFamily="{StaticResource DisplayFont}" FontSize="15" FontWeight="SemiBold"/>
+                            <Run Text=" Google Haberler" Foreground="{StaticResource TextMuted}" FontSize="12"/>
+                        </TextBlock>
+                        <TextBlock DockPanel.Dock="Top" Text="Son 30 günde haber bulunamadı." Style="{StaticResource Hint}" Margin="0,8,0,0"
+                                   Visibility="{Binding HasNoNews, Converter={StaticResource BoolToVisibility}}"/>
+                        <ScrollViewer VerticalScrollBarVisibility="Auto" Focusable="False" Padding="0,0,8,16" Margin="-11,0,0,0">
+                            <ItemsControl ItemsSource="{Binding NewsRows}" ItemTemplate="{StaticResource FeedItem}" Focusable="False" Margin="11,0,0,0"/>
+                        </ScrollViewer>
+                    </DockPanel>
+                </Grid>
+            </Grid>
+        </TabItem>
+
+        <TabItem Header="Kategori ve şablonlar" Tag="&#xE8EC;" Margin="0,18,0,2">
+            <Grid DataContext="{Binding Categories}" Margin="32,0,32,0">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*"/>
+                    <ColumnDefinition Width="20"/>
+                    <ColumnDefinition Width="*"/>
+                </Grid.ColumnDefinitions>
+
+                <Border Style="{StaticResource Card}">
+                    <DockPanel>
+                        <StackPanel DockPanel.Dock="Top">
+                            <TextBlock Text="Kategoriler" Style="{StaticResource SectionTitle}"/>
+                            <TextBlock Style="{StaticResource Hint}" Text="Gider kategorilerine isteğe bağlı aylık bütçe koyabilirsin."/>
+
+                            <TextBlock Text="{Binding CategoryFormTitle}" Style="{StaticResource FieldLabel}" Margin="0,16,0,6"/>
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="2*"/>
+                                    <ColumnDefinition Width="8"/>
+                                    <ColumnDefinition Width="*" MinWidth="84"/>
+                                    <ColumnDefinition Width="8"/>
+                                    <ColumnDefinition Width="1.2*"/>
+                                </Grid.ColumnDefinitions>
+                                <TextBox Text="{Binding CategoryName, UpdateSourceTrigger=PropertyChanged}" Tag="Ad, ör. Market"/>
+                                <ComboBox Grid.Column="2" ItemsSource="{Binding CategoryTypes}" SelectedItem="{Binding CategoryType}"/>
+                                <TextBox Grid.Column="4" Text="{Binding CategoryBudget, UpdateSourceTrigger=PropertyChanged}" Tag="Aylık bütçe"/>
+                            </Grid>
+                            <StackPanel Orientation="Horizontal" Margin="0,10,0,0">
+                                <Button Content="{Binding CategorySaveText}" Command="{Binding SaveCategoryCommand}" MinWidth="90"/>
+                                <Button Content="Vazgeç" Command="{Binding CancelCategoryCommand}" Style="{StaticResource LinkButton}" Margin="6,0,0,0"
+                                        Visibility="{Binding IsEditingCategory, Converter={StaticResource BoolToVisibility}}"/>
+                                <CheckBox Content="Arşivdekileri göster" IsChecked="{Binding ShowArchived}" VerticalAlignment="Center" Margin="16,0,0,0"/>
+                            </StackPanel>
+                        </StackPanel>
+
+                        <DataGrid ItemsSource="{Binding Categories}" IsReadOnly="True" Margin="-12,18,-12,0">
+                            <DataGrid.Columns>
+                                <DataGridTextColumn Header="Ad" Binding="{Binding Name}" Width="*" MinWidth="96" ElementStyle="{StaticResource LeftCell}"/>
+                                <DataGridTextColumn Header="Tür" Binding="{Binding TypeName}" Width="66" ElementStyle="{StaticResource MutedCell}"/>
+                                <DataGridTextColumn Header="Aylık bütçe" Binding="{Binding BudgetText}" Width="112" SortMemberPath="Category.MonthlyBudget" HeaderStyle="{StaticResource RightHeader}" ElementStyle="{StaticResource RightCell}"/>
+                                <DataGridTemplateColumn Width="Auto" MinWidth="72" CanUserSort="False">
+                                    <DataGridTemplateColumn.CellTemplate>
+                                        <DataTemplate>
+                                            <StackPanel Style="{StaticResource RowActions}">
+                                                <Button Content="&#xE70F;" Style="{StaticResource IconButton}" CommandParameter="{Binding}" ToolTip="Düzenle" AutomationProperties.Name="Düzenle"
+                                                        Command="{Binding DataContext.EditCategoryCommand, RelativeSource={RelativeSource AncestorType=DataGrid}}"/>
+                                                <Button Content="&#xE7A7;" Style="{StaticResource IconButton}" CommandParameter="{Binding}" ToolTip="Geri al: arşivden çıkar" AutomationProperties.Name="Geri al"
+                                                        Visibility="{Binding IsArchived, Converter={StaticResource BoolToVisibility}}"
+                                                        Command="{Binding DataContext.RestoreCategoryCommand, RelativeSource={RelativeSource AncestorType=DataGrid}}"/>
+                                                <Button Content="&#xE74D;" Style="{StaticResource DangerIconButton}" CommandParameter="{Binding}" ToolTip="Sil" AutomationProperties.Name="Sil"
+                                                        Command="{Binding DataContext.DeleteCategoryCommand, RelativeSource={RelativeSource AncestorType=DataGrid}}"/>
+                                            </StackPanel>
+                                        </DataTemplate>
+                                    </DataGridTemplateColumn.CellTemplate>
+                                </DataGridTemplateColumn>
+                            </DataGrid.Columns>
+                        </DataGrid>
+                    </DockPanel>
+                </Border>
+
+                <Border Grid.Column="2" Style="{StaticResource Card}">
+                    <DockPanel>
+                        <StackPanel DockPanel.Dock="Top">
+                            <TextBlock Text="Tekrarlayan ödemeler" Style="{StaticResource SectionTitle}"/>
+                            <TextBlock Style="{StaticResource Hint}"
+                                       Text="Abonelik, fatura, kira gibi her ay tekrar edenler. Kendiliğinden düşmez; Özet'te bekleyen ödeme olarak görünür, &quot;Öde&quot; deyince gider ekranı dolu açılır."/>
+
+                            <TextBlock Text="{Binding TemplateFormTitle}" Style="{StaticResource FieldLabel}" Margin="0,16,0,6"/>
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="1.6*"/>
+                                    <ColumnDefinition Width="8"/>
+                                    <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="8"/>
+                                    <ColumnDefinition Width="70"/>
+                                </Grid.ColumnDefinitions>
+                                <TextBox Text="{Binding TemplateName, UpdateSourceTrigger=PropertyChanged}" Tag="Ad, ör. Elektrik"/>
+                                <TextBox Grid.Column="2" Text="{Binding TemplateAmount, UpdateSourceTrigger=PropertyChanged}" Tag="Tahmini tutar"/>
+                                <TextBox Grid.Column="4" Text="{Binding TemplateDay, UpdateSourceTrigger=PropertyChanged}" Tag="Gün" ToolTip="Ayın kaçında ödenir (1-31)"/>
+                            </Grid>
+                            <Grid Margin="0,8,0,0">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="8"/>
+                                    <ColumnDefinition Width="*"/>
+                                </Grid.ColumnDefinitions>
+                                <ComboBox ItemsSource="{Binding AssetOptions}" SelectedItem="{Binding TemplateAsset}" ToolTip="Genelde hangi varlıktan ödenir"/>
+                                <ComboBox Grid.Column="2" ItemsSource="{Binding ExpenseCategoryOptions}" SelectedItem="{Binding TemplateCategory}"/>
+                            </Grid>
+                            <StackPanel Orientation="Horizontal" Margin="0,10,0,0">
+                                <Button Content="{Binding TemplateSaveText}" Command="{Binding SaveTemplateCommand}" MinWidth="90"/>
+                                <Button Content="Vazgeç" Command="{Binding CancelTemplateCommand}" Style="{StaticResource LinkButton}" Margin="6,0,0,0"
+                                        Visibility="{Binding IsEditingTemplate, Converter={StaticResource BoolToVisibility}}"/>
+                                <CheckBox Content="Aktif" IsChecked="{Binding TemplateActive}" VerticalAlignment="Center" Margin="16,0,0,0"/>
+                            </StackPanel>
+                        </StackPanel>
+
+                        <DataGrid ItemsSource="{Binding Templates}" IsReadOnly="True" Margin="-12,18,-12,0">
+                            <DataGrid.Columns>
+                                <DataGridTemplateColumn Header="Ad" Width="*" MinWidth="100" SortMemberPath="Name">
+                                    <DataGridTemplateColumn.CellTemplate>
+                                        <DataTemplate>
+                                            <TextBlock Style="{StaticResource LeftCell}" ToolTip="{Binding DetailText}">
+                                                <Run Text="{Binding Name, Mode=OneWay}"/>
+                                                <Run Text=" "/>
+                                                <Run Text="{Binding DetailText, Mode=OneWay}" Foreground="{StaticResource TextMuted}" FontSize="12"/>
+                                            </TextBlock>
+                                        </DataTemplate>
+                                    </DataGridTemplateColumn.CellTemplate>
+                                </DataGridTemplateColumn>
+                                <DataGridTextColumn Header="Tutar" Binding="{Binding AmountText}" Width="112" SortMemberPath="Template.Amount" HeaderStyle="{StaticResource RightHeader}" ElementStyle="{StaticResource RightCell}"/>
+                                <DataGridTextColumn Header="Gün" Binding="{Binding Template.DayOfMonth}" Width="54" HeaderStyle="{StaticResource RightHeader}" ElementStyle="{StaticResource MutedRightCell}"/>
+                                <DataGridTemplateColumn Width="72" CanUserSort="False">
+                                    <DataGridTemplateColumn.CellTemplate>
+                                        <DataTemplate>
+                                            <StackPanel Style="{StaticResource RowActions}">
+                                                <Button Content="&#xE70F;" Style="{StaticResource IconButton}" CommandParameter="{Binding}" ToolTip="Düzenle" AutomationProperties.Name="Düzenle"
+                                                        Command="{Binding DataContext.EditTemplateCommand, RelativeSource={RelativeSource AncestorType=DataGrid}}"/>
+                                                <Button Content="&#xE74D;" Style="{StaticResource DangerIconButton}" CommandParameter="{Binding}" ToolTip="Sil" AutomationProperties.Name="Sil"
+                                                        Command="{Binding DataContext.DeleteTemplateCommand, RelativeSource={RelativeSource AncestorType=DataGrid}}"/>
+                                            </StackPanel>
+                                        </DataTemplate>
+                                    </DataGridTemplateColumn.CellTemplate>
+                                </DataGridTemplateColumn>
+                            </DataGrid.Columns>
+                        </DataGrid>
+                    </DockPanel>
+                </Border>
+            </Grid>
+        </TabItem>
+
+        <TabItem Header="Kurlar" Tag="&#xE8EE;">
+            <Grid DataContext="{Binding Rates}" Margin="32,0,32,0">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*"/>
+                    <ColumnDefinition Width="36"/>
+                    <ColumnDefinition Width="1.1*"/>
+                </Grid.ColumnDefinitions>
+
+                <ScrollViewer VerticalScrollBarVisibility="Auto" Focusable="False">
+                    <StackPanel>
+                        <DockPanel Margin="0,0,0,10">
+                            <Button DockPanel.Dock="Right" Content="İnternetten güncelle" Command="{Binding RefreshOnlineCommand}"/>
+                            <TextBlock Text="Güncel kurlar" Style="{StaticResource SectionTitle}" VerticalAlignment="Center" Margin="0"/>
+                        </DockPanel>
+                        <ItemsControl ItemsSource="{Binding Latest}" Focusable="False">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <Border BorderBrush="{StaticResource GridLine}" BorderThickness="0,0,0,1" Padding="0,6">
+                                        <Grid>
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="*"/>
+                                                <ColumnDefinition Width="Auto"/>
+                                                <ColumnDefinition Width="124"/>
+                                                <ColumnDefinition Width="Auto"/>
+                                            </Grid.ColumnDefinitions>
+                                            <TextBlock Text="{Binding UnitName}" VerticalAlignment="Center"/>
+                                            <TextBlock Grid.Column="1" Text="{Binding ValueText}" Style="{StaticResource Figure}"/>
+                                            <TextBlock Grid.Column="2" HorizontalAlignment="Right" VerticalAlignment="Center" FontSize="12" Foreground="{StaticResource TextMuted}">
+                                                <Run Text="{Binding DateText, Mode=OneWay}" Foreground="{Binding DateBrush, Mode=OneWay}"/>
+                                                <Run Text="{Binding SourceText, Mode=OneWay}"/>
+                                            </TextBlock>
+                                            <Button Grid.Column="3" Content="Elle gir" Style="{StaticResource LinkButton}" Margin="10,0,0,0" CommandParameter="{Binding}"
+                                                    Command="{Binding DataContext.PickCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}"/>
+                                        </Grid>
+                                    </Border>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                        <TextBlock Style="{StaticResource Hint}" Margin="0,12,0,28"
+                                   Text="Kaynak finans.truncgil.com, ulaşılamazsa döviz için TCMB. Varlıklar alış (bozdurma) kuruyla değerlenir. Açılışta kendiliğinden güncellenmesi appsettings.json içinden kapatılabilir."/>
+
+                        <TextBlock Text="Elle kur gir" Style="{StaticResource SectionTitle}"/>
+                        <TextBlock Style="{StaticResource Hint}"
+                                   Text="İnternet yoksa ya da kuyumcunun kurunu kullanmak istersen. Elle girilen kur, aynı gün internetten gelenle ezilmez."/>
+                        <Grid Margin="0,12,0,12">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="8"/>
+                                <ColumnDefinition Width="132"/>
+                                <ColumnDefinition Width="8"/>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="8"/>
+                                <ColumnDefinition Width="Auto"/>
+                            </Grid.ColumnDefinitions>
+                            <ComboBox ItemsSource="{Binding Units}" SelectedItem="{Binding Unit}"/>
+                            <DatePicker Grid.Column="2" SelectedDate="{Binding Date}"/>
+                            <TextBox Grid.Column="4" Text="{Binding Value, UpdateSourceTrigger=PropertyChanged}" Tag="1 birim kaç TL"/>
+                            <Button Grid.Column="6" Content="Kaydet" Command="{Binding SaveCommand}"/>
+                        </Grid>
                     </StackPanel>
                 </ScrollViewer>
-            </TabItem>
 
-            <TabItem Header="Varlıklar">
-                <DockPanel DataContext="{Binding Assets}" Margin="0,14,0,0">
-                    <DockPanel DockPanel.Dock="Top" Margin="0,0,0,10">
-                        <Button DockPanel.Dock="Left" Content="+  Varlık ekle" Command="{Binding AddCommand}" Style="{StaticResource PrimaryButton}"/>
-                        <CheckBox DockPanel.Dock="Left" Content="Arşivdekileri göster" IsChecked="{Binding ShowArchived}" VerticalAlignment="Center" Margin="16,0,0,0"/>
-                        <TextBlock Style="{StaticResource Hint}" VerticalAlignment="Center" Margin="16,0,0,0"
-                                   Text="PPF, fon gibi varlıkların değerini zaman zaman &quot;Değer güncelle&quot; ile gir; aradaki fark getiri olarak raporlanır."/>
-                    </DockPanel>
-                    <DataGrid ItemsSource="{Binding Rows}" SelectedItem="{Binding Selected}" IsReadOnly="True"
-                              Tag="{Binding EditCommand}" MouseDoubleClick="Grid_MouseDoubleClick">
+                <DockPanel Grid.Column="2">
+                    <TextBlock DockPanel.Dock="Top" Text="Geçmiş" Style="{StaticResource SectionTitle}" Margin="0,7,0,10"/>
+                    <DataGrid ItemsSource="{Binding History}" IsReadOnly="True" Margin="-12,0" RowHeight="36">
                         <DataGrid.Columns>
-                            <DataGridTemplateColumn Header="Varlık" Width="1.6*" SortMemberPath="Asset.Name">
+                            <DataGridTextColumn Header="Tarih" Binding="{Binding DateText}" Width="92" SortMemberPath="Rate.Date" ElementStyle="{StaticResource MutedCell}"/>
+                            <DataGridTextColumn Header="Birim" Binding="{Binding UnitName}" Width="*" ElementStyle="{StaticResource LeftCell}"/>
+                            <DataGridTextColumn Header="Kur" Binding="{Binding ValueText}" Width="106" SortMemberPath="Rate.TryValue" HeaderStyle="{StaticResource RightHeader}" ElementStyle="{StaticResource RightCell}"/>
+                            <DataGridTemplateColumn Header="Kaynak" Width="96" SortMemberPath="SourceText">
                                 <DataGridTemplateColumn.CellTemplate>
                                     <DataTemplate>
-                                        <StackPanel Orientation="Horizontal" Margin="10,0" VerticalAlignment="Center">
-                                            <Ellipse Width="8" Height="8" Fill="{Binding KindBrush}" Margin="0,0,8,0"/>
-                                            <TextBlock Text="{Binding Name}" FontWeight="SemiBold"/>
-                                        </StackPanel>
-                                    </DataTemplate>
-                                </DataGridTemplateColumn.CellTemplate>
-                            </DataGridTemplateColumn>
-                            <DataGridTextColumn Header="Tür" Binding="{Binding KindName}" Width="85" ElementStyle="{StaticResource LeftCell}"/>
-                            <DataGridTextColumn Header="Miktar" Binding="{Binding QuantityText}" Width="1.2*" MinWidth="115" SortMemberPath="Quantity" ElementStyle="{StaticResource RightCell}"/>
-                            <DataGridTextColumn Header="Değer" Binding="{Binding ValueText}" Width="1.2*" MinWidth="125" SortMemberPath="ValueTry" ElementStyle="{StaticResource RightCell}"/>
-                            <DataGridTextColumn Header="Yatırılan" Binding="{Binding CostText}" Width="1.2*" MinWidth="125" ElementStyle="{StaticResource RightCell}"/>
-                            <DataGridTemplateColumn Header="Kâr / zarar" Width="1.6*" MinWidth="195" SortMemberPath="GainTry">
-                                <DataGridTemplateColumn.CellTemplate>
-                                    <DataTemplate>
-                                        <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="10,0" VerticalAlignment="Center">
-                                            <TextBlock Text="{Binding GainText}" Foreground="{Binding GainBrush}"/>
-                                            <TextBlock Text="{Binding GainPercentText}" Foreground="{Binding GainBrush}" Margin="8,0,0,0" Opacity="0.8"/>
-                                        </StackPanel>
-                                    </DataTemplate>
-                                </DataGridTemplateColumn.CellTemplate>
-                            </DataGridTemplateColumn>
-                            <DataGridTextColumn Header="Not" Binding="{Binding Note}" Width="*" MinWidth="60" ElementStyle="{StaticResource LeftCell}"/>
-                            <DataGridTemplateColumn Width="275" CanUserSort="False">
-                                <DataGridTemplateColumn.CellTemplate>
-                                    <DataTemplate>
-                                        <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
-                                            <Button Content="Düzenle" Style="{StaticResource LinkButton}" CommandParameter="{Binding}"
-                                                    Command="{Binding DataContext.EditCommand, RelativeSource={RelativeSource AncestorType=DataGrid}}"/>
-                                            <Button Content="Değer güncelle" Style="{StaticResource LinkButton}" CommandParameter="{Binding}"
-                                                    Command="{Binding DataContext.RevalueCommand, RelativeSource={RelativeSource AncestorType=DataGrid}}"/>
-                                            <Button Content="Arşiv" Style="{StaticResource LinkButton}" CommandParameter="{Binding}" ToolTip="Arşive al / arşivden çıkar"
-                                                    Command="{Binding DataContext.ArchiveCommand, RelativeSource={RelativeSource AncestorType=DataGrid}}"/>
-                                            <Button Content="Sil" Style="{StaticResource LinkButton}" Foreground="{StaticResource Danger}" CommandParameter="{Binding}"
+                                        <DockPanel>
+                                            <StackPanel DockPanel.Dock="Right" Style="{StaticResource RowActions}">
+                                            <Button Content="&#xE74D;" Style="{StaticResource DangerIconButton}" CommandParameter="{Binding}" ToolTip="Sil" AutomationProperties.Name="Sil"
                                                     Command="{Binding DataContext.DeleteCommand, RelativeSource={RelativeSource AncestorType=DataGrid}}"/>
                                         </StackPanel>
+                                            <TextBlock Text="{Binding SourceText}" Style="{StaticResource MutedCell}" Margin="12,0,0,0"/>
+                                        </DockPanel>
                                     </DataTemplate>
                                 </DataGridTemplateColumn.CellTemplate>
                             </DataGridTemplateColumn>
                         </DataGrid.Columns>
                     </DataGrid>
                 </DockPanel>
-            </TabItem>
+            </Grid>
+        </TabItem>
 
-            <TabItem Header="Kategoriler &amp; şablonlar">
-                <Grid DataContext="{Binding Categories}" Margin="0,14,0,0">
+        <TabItem Header="Veri ve yedek" Tag="&#xE74E;">
+            <ScrollViewer VerticalScrollBarVisibility="Auto" DataContext="{Binding Data}" Focusable="False">
+                <Grid Margin="32,0,32,16">
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="*"/>
-                        <ColumnDefinition Width="16"/>
-                        <ColumnDefinition Width="1.4*"/>
-                    </Grid.ColumnDefinitions>
-
-                    <Border Style="{StaticResource Card}">
-                        <DockPanel>
-                            <StackPanel DockPanel.Dock="Top">
-                                <TextBlock Text="Kategoriler" Style="{StaticResource SectionTitle}"/>
-                                <TextBlock Style="{StaticResource Hint}" Text="Kategorileri sen oluşturursun. Gider kategorilerine isteğe bağlı aylık bütçe koyabilirsin."/>
-
-                                <TextBlock Text="{Binding CategoryFormTitle}" Style="{StaticResource FieldLabel}" Margin="0,14,0,4" Foreground="{StaticResource AccentText}"/>
-                                <Grid>
-                                    <Grid.ColumnDefinitions>
-                                        <ColumnDefinition Width="2*"/>
-                                        <ColumnDefinition Width="8"/>
-                                        <ColumnDefinition Width="*"/>
-                                        <ColumnDefinition Width="8"/>
-                                        <ColumnDefinition Width="1.2*"/>
-                                    </Grid.ColumnDefinitions>
-                                    <TextBox Text="{Binding CategoryName, UpdateSourceTrigger=PropertyChanged}" Tag="Ad (ör. Market, Kişisel bakım)"/>
-                                    <ComboBox Grid.Column="2" ItemsSource="{Binding CategoryTypes}" SelectedItem="{Binding CategoryType}"/>
-                                    <TextBox Grid.Column="4" Text="{Binding CategoryBudget, UpdateSourceTrigger=PropertyChanged}" Tag="Aylık bütçe (TL)"/>
-                                </Grid>
-                                <StackPanel Orientation="Horizontal" Margin="0,8,0,0">
-                                    <Button Content="{Binding CategorySaveText}" Command="{Binding SaveCategoryCommand}" Style="{StaticResource PrimaryButton}" MinWidth="90"/>
-                                    <Button Content="Vazgeç" Command="{Binding CancelCategoryCommand}" Margin="8,0,0,0"
-                                            Visibility="{Binding IsEditingCategory, Converter={StaticResource BoolToVisibility}}"/>
-                                    <CheckBox Content="Arşivdekileri göster" IsChecked="{Binding ShowArchived}" VerticalAlignment="Center" Margin="16,0,0,0"/>
-                                </StackPanel>
-                            </StackPanel>
-
-                            <DataGrid ItemsSource="{Binding Categories}" IsReadOnly="True" Margin="0,14,0,0">
-                                <DataGrid.Columns>
-                                    <DataGridTextColumn Header="Ad" Binding="{Binding Name}" Width="1.5*" ElementStyle="{StaticResource LeftCell}"/>
-                                    <DataGridTextColumn Header="Tür" Binding="{Binding TypeName}" Width="85" ElementStyle="{StaticResource LeftCell}"/>
-                                    <DataGridTextColumn Header="Aylık bütçe" Binding="{Binding BudgetText}" Width="*" MinWidth="110" ElementStyle="{StaticResource RightCell}"/>
-                                    <DataGridTemplateColumn Width="120" CanUserSort="False">
-                                        <DataGridTemplateColumn.CellTemplate>
-                                            <DataTemplate>
-                                                <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
-                                                    <Button Content="Düzenle" Style="{StaticResource LinkButton}" CommandParameter="{Binding}"
-                                                            Command="{Binding DataContext.EditCategoryCommand, RelativeSource={RelativeSource AncestorType=DataGrid}}"/>
-                                                    <Button Content="Sil" Style="{StaticResource LinkButton}" Foreground="{StaticResource Danger}" CommandParameter="{Binding}"
-                                                            Command="{Binding DataContext.DeleteCategoryCommand, RelativeSource={RelativeSource AncestorType=DataGrid}}"/>
-                                                </StackPanel>
-                                            </DataTemplate>
-                                        </DataGridTemplateColumn.CellTemplate>
-                                    </DataGridTemplateColumn>
-                                </DataGrid.Columns>
-                            </DataGrid>
-                        </DockPanel>
-                    </Border>
-
-                    <Border Grid.Column="2" Style="{StaticResource Card}">
-                        <DockPanel>
-                            <StackPanel DockPanel.Dock="Top">
-                                <TextBlock Text="Tekrarlayan gider şablonları" Style="{StaticResource SectionTitle}"/>
-                                <TextBlock Style="{StaticResource Hint}"
-                                           Text="Abonelik, fatura, kira gibi her ay tekrar eden giderler. Otomatik düşmez: Özet ekranında bu ay bekleyen ödeme olarak görünür, gider girerken şablon olarak seçip tek tıkla doldurursun."/>
-
-                                <TextBlock Text="{Binding TemplateFormTitle}" Style="{StaticResource FieldLabel}" Margin="0,14,0,4" Foreground="{StaticResource AccentText}"/>
-                                <Grid>
-                                    <Grid.ColumnDefinitions>
-                                        <ColumnDefinition Width="1.6*"/>
-                                        <ColumnDefinition Width="8"/>
-                                        <ColumnDefinition Width="*"/>
-                                        <ColumnDefinition Width="8"/>
-                                        <ColumnDefinition Width="70"/>
-                                    </Grid.ColumnDefinitions>
-                                    <TextBox Text="{Binding TemplateName, UpdateSourceTrigger=PropertyChanged}" Tag="Ad (ör. Netflix, Elektrik)"/>
-                                    <TextBox Grid.Column="2" Text="{Binding TemplateAmount, UpdateSourceTrigger=PropertyChanged}" Tag="Tahmini tutar (TL)"/>
-                                    <TextBox Grid.Column="4" Text="{Binding TemplateDay, UpdateSourceTrigger=PropertyChanged}" Tag="Gün" ToolTip="Ayın kaçında ödenir (1-31)"/>
-                                </Grid>
-                                <Grid Margin="0,8,0,0">
-                                    <Grid.ColumnDefinitions>
-                                        <ColumnDefinition Width="*"/>
-                                        <ColumnDefinition Width="8"/>
-                                        <ColumnDefinition Width="*"/>
-                                    </Grid.ColumnDefinitions>
-                                    <ComboBox ItemsSource="{Binding AssetOptions}" SelectedItem="{Binding TemplateAsset}" ToolTip="Genelde hangi varlıktan ödenir"/>
-                                    <ComboBox Grid.Column="2" ItemsSource="{Binding ExpenseCategoryOptions}" SelectedItem="{Binding TemplateCategory}"/>
-                                </Grid>
-                                <StackPanel Orientation="Horizontal" Margin="0,8,0,0">
-                                    <Button Content="{Binding TemplateSaveText}" Command="{Binding SaveTemplateCommand}" Style="{StaticResource PrimaryButton}" MinWidth="90"/>
-                                    <Button Content="Vazgeç" Command="{Binding CancelTemplateCommand}" Margin="8,0,0,0"
-                                            Visibility="{Binding IsEditingTemplate, Converter={StaticResource BoolToVisibility}}"/>
-                                    <CheckBox Content="Aktif" IsChecked="{Binding TemplateActive}" VerticalAlignment="Center" Margin="16,0,0,0"/>
-                                </StackPanel>
-                            </StackPanel>
-
-                            <DataGrid ItemsSource="{Binding Templates}" IsReadOnly="True" Margin="0,14,0,0">
-                                <DataGrid.Columns>
-                                    <DataGridTextColumn Header="Ad" Binding="{Binding Name}" Width="1.2*" ElementStyle="{StaticResource LeftCell}"/>
-                                    <DataGridTextColumn Header="Tutar" Binding="{Binding AmountText}" Width="*" MinWidth="110" ElementStyle="{StaticResource RightCell}"/>
-                                    <DataGridTextColumn Header="Gün" Binding="{Binding Template.DayOfMonth}" Width="55" ElementStyle="{StaticResource RightCell}"/>
-                                    <DataGridTextColumn Header="Varlık" Binding="{Binding AssetName}" Width="*" ElementStyle="{StaticResource LeftCell}"/>
-                                    <DataGridTextColumn Header="Kategori" Binding="{Binding CategoryName}" Width="*" ElementStyle="{StaticResource LeftCell}"/>
-                                    <DataGridTextColumn Header="Durum" Binding="{Binding StateText}" Width="75" ElementStyle="{StaticResource LeftCell}"/>
-                                    <DataGridTemplateColumn Width="120" CanUserSort="False">
-                                        <DataGridTemplateColumn.CellTemplate>
-                                            <DataTemplate>
-                                                <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
-                                                    <Button Content="Düzenle" Style="{StaticResource LinkButton}" CommandParameter="{Binding}"
-                                                            Command="{Binding DataContext.EditTemplateCommand, RelativeSource={RelativeSource AncestorType=DataGrid}}"/>
-                                                    <Button Content="Sil" Style="{StaticResource LinkButton}" Foreground="{StaticResource Danger}" CommandParameter="{Binding}"
-                                                            Command="{Binding DataContext.DeleteTemplateCommand, RelativeSource={RelativeSource AncestorType=DataGrid}}"/>
-                                                </StackPanel>
-                                            </DataTemplate>
-                                        </DataGridTemplateColumn.CellTemplate>
-                                    </DataGridTemplateColumn>
-                                </DataGrid.Columns>
-                            </DataGrid>
-                        </DockPanel>
-                    </Border>
-                </Grid>
-            </TabItem>
-
-            <TabItem Header="Kurlar">
-                <Grid DataContext="{Binding Rates}" Margin="0,14,0,0">
-                    <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="*"/>
-                        <ColumnDefinition Width="16"/>
-                        <ColumnDefinition Width="*"/>
+                        <ColumnDefinition Width="48"/>
+                        <ColumnDefinition Width="1.3*"/>
                     </Grid.ColumnDefinitions>
 
                     <StackPanel>
-                        <Border Style="{StaticResource Card}" Margin="0,0,0,14">
-                            <StackPanel>
-                                <DockPanel Margin="0,0,0,8">
-                                    <Button DockPanel.Dock="Right" Content="⟳  İnternetten güncelle" Command="{Binding RefreshOnlineCommand}" Style="{StaticResource PrimaryButton}"/>
-                                    <TextBlock Text="Güncel kurlar" Style="{StaticResource SectionTitle}" VerticalAlignment="Center"/>
-                                </DockPanel>
-                                <ItemsControl ItemsSource="{Binding Latest}">
-                                    <ItemsControl.ItemTemplate>
-                                        <DataTemplate>
-                                            <Grid Margin="0,4">
-                                                <Grid.ColumnDefinitions>
-                                                    <ColumnDefinition Width="*"/>
-                                                    <ColumnDefinition Width="150"/>
-                                                    <ColumnDefinition Width="140"/>
-                                                    <ColumnDefinition Width="Auto"/>
-                                                </Grid.ColumnDefinitions>
-                                                <TextBlock Text="{Binding UnitName}" FontWeight="SemiBold" VerticalAlignment="Center"/>
-                                                <TextBlock Grid.Column="1" Text="{Binding ValueText}" HorizontalAlignment="Right" VerticalAlignment="Center"/>
-                                                <TextBlock Grid.Column="2" HorizontalAlignment="Right" VerticalAlignment="Center" FontSize="11.5">
-                                                    <Run Text="{Binding DateText, Mode=OneWay}" Foreground="{Binding DateBrush, Mode=OneWay}"/>
-                                                    <Run Text="{Binding SourceText, Mode=OneWay}" Foreground="{StaticResource TextMuted}"/>
-                                                </TextBlock>
-                                                <Button Grid.Column="3" Content="Elle gir" Style="{StaticResource LinkButton}" Margin="8,0,0,0" CommandParameter="{Binding}"
-                                                        Command="{Binding DataContext.PickCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}"/>
-                                            </Grid>
-                                        </DataTemplate>
-                                    </ItemsControl.ItemTemplate>
-                                </ItemsControl>
-                                <TextBlock Style="{StaticResource Hint}" Margin="0,10,0,0"
-                                           Text="Kaynak: finans.truncgil.com (döviz, altın, gümüş), yedek olarak TCMB (döviz). Varlıklar alış (bozdurma) kuruyla değerlenir. Program açılışta kurları kendisi günceller; bu ayar appsettings.json içindedir."/>
-                            </StackPanel>
-                        </Border>
+                        <TextBlock Text="Veri dosyası" Style="{StaticResource SectionTitle}"/>
+                        <TextBlock Style="{StaticResource Hint}"
+                                   Text="Tüm verin tek dosyada durur. Başka bilgisayara geçerken bu klasörü kopyalaman yeterli."/>
+                        <TextBox Text="{Binding DatabasePath, Mode=OneWay}" IsReadOnly="True" Margin="0,12,0,8" FontFamily="{StaticResource MonoFont}" FontSize="12"/>
+                        <Button Content="Klasörü aç" Command="{Binding OpenFolderCommand}" HorizontalAlignment="Left"/>
 
-                        <Border Style="{StaticResource Card}">
-                            <StackPanel>
-                                <TextBlock Text="Elle kur gir" Style="{StaticResource SectionTitle}"/>
-                                <TextBlock Style="{StaticResource Hint}"
-                                           Text="İnternet yoksa ya da kuyumcunun/bankanın kurunu kullanmak istersen. Elle girilen kur, aynı gün internetten gelen kurla ezilmez."/>
-                                <Grid Margin="0,10,0,0">
-                                    <Grid.ColumnDefinitions>
-                                        <ColumnDefinition Width="*"/>
-                                        <ColumnDefinition Width="8"/>
-                                        <ColumnDefinition Width="140"/>
-                                        <ColumnDefinition Width="8"/>
-                                        <ColumnDefinition Width="*"/>
-                                        <ColumnDefinition Width="8"/>
-                                        <ColumnDefinition Width="Auto"/>
-                                    </Grid.ColumnDefinitions>
-                                    <ComboBox ItemsSource="{Binding Units}" SelectedItem="{Binding Unit}"/>
-                                    <DatePicker Grid.Column="2" SelectedDate="{Binding Date}"/>
-                                    <TextBox Grid.Column="4" Text="{Binding Value, UpdateSourceTrigger=PropertyChanged}" Tag="1 birim = ? TL"/>
-                                    <Button Grid.Column="6" Content="Kaydet" Command="{Binding SaveCommand}" Style="{StaticResource PrimaryButton}"/>
-                                </Grid>
-                            </StackPanel>
-                        </Border>
+                        <TextBlock Text="Dışa aktar" Style="{StaticResource SectionTitle}" Margin="0,32,0,4"/>
+                        <TextBlock Style="{StaticResource Hint}" Text="Tüm hareketleri Excel'de açılabilen CSV dosyası olarak kaydet."/>
+                        <Button Content="CSV olarak kaydet…" Command="{Binding ExportCommand}" HorizontalAlignment="Left" Margin="0,12,0,0"/>
                     </StackPanel>
 
-                    <Border Grid.Column="2" Style="{StaticResource Card}" Padding="0">
-                        <DockPanel>
-                            <TextBlock DockPanel.Dock="Top" Text="Kur geçmişi" Style="{StaticResource CardTitle}" Margin="16,14,16,10"/>
-                            <DataGrid ItemsSource="{Binding History}" IsReadOnly="True" BorderThickness="0" Background="Transparent">
-                                <DataGrid.Columns>
-                                    <DataGridTextColumn Header="Tarih" Binding="{Binding DateText}" Width="100" SortMemberPath="Rate.Date" ElementStyle="{StaticResource LeftCell}"/>
-                                    <DataGridTextColumn Header="Birim" Binding="{Binding UnitName}" Width="*" ElementStyle="{StaticResource LeftCell}"/>
-                                    <DataGridTextColumn Header="Kur" Binding="{Binding ValueText}" Width="*" ElementStyle="{StaticResource RightCell}"/>
-                                    <DataGridTextColumn Header="Kaynak" Binding="{Binding SourceText}" Width="100" ElementStyle="{StaticResource LeftCell}"/>
-                                    <DataGridTemplateColumn Width="60" CanUserSort="False">
-                                        <DataGridTemplateColumn.CellTemplate>
-                                            <DataTemplate>
-                                                <Button Content="Sil" Style="{StaticResource LinkButton}" Foreground="{StaticResource Danger}" CommandParameter="{Binding}"
-                                                        Command="{Binding DataContext.DeleteCommand, RelativeSource={RelativeSource AncestorType=DataGrid}}"/>
-                                            </DataTemplate>
-                                        </DataGridTemplateColumn.CellTemplate>
-                                    </DataGridTemplateColumn>
-                                </DataGrid.Columns>
-                            </DataGrid>
-                        </DockPanel>
-                    </Border>
+                    <StackPanel Grid.Column="2">
+                        <TextBlock Text="Yedekler" Style="{StaticResource SectionTitle}"/>
+                        <TextBlock Text="{Binding BackupPolicyText}" Style="{StaticResource Hint}"/>
+                        <WrapPanel Margin="0,12,0,10">
+                            <Button Content="Şimdi yedek al…" Command="{Binding BackupCommand}" Margin="0,0,8,6"/>
+                            <Button Content="Dosyadan geri yükle…" Command="{Binding RestoreCommand}" Margin="0,0,8,6"/>
+                            <Button Content="Yedek klasörünü aç" Command="{Binding OpenBackupFolderCommand}" Margin="0,0,8,6"/>
+                        </WrapPanel>
+                        <DataGrid ItemsSource="{Binding Backups}" Style="{StaticResource PageGrid}" Margin="-12,0">
+                            <DataGrid.Columns>
+                                <DataGridTextColumn Header="Dosya" Binding="{Binding Name}" Width="1.6*" ElementStyle="{StaticResource LeftCell}"/>
+                                <DataGridTextColumn Header="Tarih" Binding="{Binding DateText}" Width="*" SortMemberPath="Date" ElementStyle="{StaticResource MutedCell}"/>
+                                <DataGridTextColumn Header="Boyut" Binding="{Binding SizeText}" Width="84" SortMemberPath="Size" HeaderStyle="{StaticResource RightHeader}" ElementStyle="{StaticResource MutedRightCell}"/>
+                                <DataGridTemplateColumn Width="106" CanUserSort="False">
+                                    <DataGridTemplateColumn.CellTemplate>
+                                        <DataTemplate>
+                                            <StackPanel Style="{StaticResource RowActions}">
+                                                <Button Content="Geri yükle" Style="{StaticResource LinkButton}" CommandParameter="{Binding}"
+                                                        Command="{Binding DataContext.RestoreFileCommand, RelativeSource={RelativeSource AncestorType=DataGrid}}"/>
+                                            </StackPanel>
+                                        </DataTemplate>
+                                    </DataGridTemplateColumn.CellTemplate>
+                                </DataGridTemplateColumn>
+                            </DataGrid.Columns>
+                        </DataGrid>
+                    </StackPanel>
                 </Grid>
-            </TabItem>
-
-            <TabItem Header="Veri &amp; yedek">
-                <ScrollViewer VerticalScrollBarVisibility="Auto" DataContext="{Binding Data}">
-                    <Grid Margin="0,14,0,0">
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="*"/>
-                            <ColumnDefinition Width="16"/>
-                            <ColumnDefinition Width="*"/>
-                        </Grid.ColumnDefinitions>
-
-                        <StackPanel>
-                            <Border Style="{StaticResource Card}" Margin="0,0,0,14">
-                                <StackPanel>
-                                    <TextBlock Text="Veri dosyası" Style="{StaticResource SectionTitle}"/>
-                                    <TextBlock Style="{StaticResource Hint}"
-                                               Text="Tüm verin tek bir dosyada (SQLite) tutulur. Sunucu ya da kurulum gerekmez. Başka bir bilgisayara geçerken bu klasörü kopyalaman yeterli."/>
-                                    <TextBox Text="{Binding DatabasePath, Mode=OneWay}" IsReadOnly="True" Margin="0,10,0,8" FontFamily="{StaticResource MonoFont}" FontSize="12"/>
-                                    <Button Content="Klasörü aç" Command="{Binding OpenFolderCommand}" HorizontalAlignment="Left"/>
-                                </StackPanel>
-                            </Border>
-
-                            <Border Style="{StaticResource Card}" Margin="0,0,0,14">
-                                <StackPanel>
-                                    <TextBlock Text="Dışa aktar" Style="{StaticResource SectionTitle}"/>
-                                    <TextBlock Style="{StaticResource Hint}" Text="Tüm hareketleri Excel'de açılabilen CSV dosyası olarak kaydet."/>
-                                    <Button Content="Hareketleri CSV olarak kaydet…" Command="{Binding ExportCommand}" HorizontalAlignment="Left" Margin="0,10,0,0"/>
-                                </StackPanel>
-                            </Border>
-                        </StackPanel>
-
-                        <Border Grid.Column="2" Style="{StaticResource Card}">
-                            <StackPanel>
-                                <TextBlock Text="Yedekler" Style="{StaticResource SectionTitle}"/>
-                                <TextBlock Text="{Binding BackupPolicyText}" Style="{StaticResource Hint}"/>
-                                <WrapPanel Margin="0,10,0,10">
-                                    <Button Content="Şimdi yedek al…" Command="{Binding BackupCommand}" Style="{StaticResource PrimaryButton}" Margin="0,0,8,6"/>
-                                    <Button Content="Dosyadan geri yükle…" Command="{Binding RestoreCommand}" Margin="0,0,8,6"/>
-                                    <Button Content="Yedek klasörünü aç" Command="{Binding OpenBackupFolderCommand}" Margin="0,0,8,6"/>
-                                </WrapPanel>
-                                <DataGrid ItemsSource="{Binding Backups}" IsReadOnly="True" MaxHeight="420">
-                                    <DataGrid.Columns>
-                                        <DataGridTextColumn Header="Dosya" Binding="{Binding Name}" Width="1.6*" ElementStyle="{StaticResource LeftCell}"/>
-                                        <DataGridTextColumn Header="Tarih" Binding="{Binding DateText}" Width="*" ElementStyle="{StaticResource LeftCell}"/>
-                                        <DataGridTextColumn Header="Boyut" Binding="{Binding SizeText}" Width="95" ElementStyle="{StaticResource RightCell}"/>
-                                        <DataGridTemplateColumn Width="100" CanUserSort="False">
-                                            <DataGridTemplateColumn.CellTemplate>
-                                                <DataTemplate>
-                                                    <Button Content="Geri yükle" Style="{StaticResource LinkButton}" CommandParameter="{Binding}"
-                                                            Command="{Binding DataContext.RestoreFileCommand, RelativeSource={RelativeSource AncestorType=DataGrid}}"/>
-                                                </DataTemplate>
-                                            </DataGridTemplateColumn.CellTemplate>
-                                        </DataGridTemplateColumn>
-                                    </DataGrid.Columns>
-                                </DataGrid>
-                            </StackPanel>
-                        </Border>
-                    </Grid>
-                </ScrollViewer>
-            </TabItem>
-        </TabControl>
-    </DockPanel>
+            </ScrollViewer>
+        </TabItem>
+    </TabControl>
 </Window>

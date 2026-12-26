@@ -10,6 +10,7 @@ using VarlikTakip.Service.Movements;
 using VarlikTakip.Service.Portfolio;
 using VarlikTakip.Service.Rates;
 using VarlikTakip.Service.Templates;
+using VarlikTakip.Service.Watch;
 
 namespace VarlikTakip.Service.DependencyInjection;
 
@@ -37,6 +38,15 @@ public static class ServiceCollectionExtensions
         services.AddSingleton<IRateProvider, TruncgilRateProvider>();
         services.AddSingleton<IRateProvider, TcmbRateProvider>();
 
+        services.AddHttpClient(WatchService.HttpClientName, client =>
+        {
+            client.Timeout = TimeSpan.FromSeconds(20);
+            client.MaxResponseContentBufferSize = 20 * 1024 * 1024;
+            client.DefaultRequestHeaders.UserAgent.ParseAdd("Mozilla/5.0 (compatible; FeedReader/1.0)");
+        }).ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { AutomaticDecompression = System.Net.DecompressionMethods.All });
+        services.AddSingleton<IKapClient, KapClient>();
+        services.AddSingleton<INewsClient, GoogleNewsClient>();
+
         services.AddSingleton<IAssetService, AssetService>();
         services.AddSingleton<ICategoryService, CategoryService>();
         services.AddSingleton<ITemplateService, TemplateService>();
@@ -44,6 +54,7 @@ public static class ServiceCollectionExtensions
         services.AddSingleton<IRateService, RateService>();
         services.AddSingleton<IPortfolioService, PortfolioService>();
         services.AddSingleton<IBackupService, BackupService>();
+        services.AddSingleton<IWatchService, WatchService>();
 
         return services;
     }

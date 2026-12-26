@@ -12,6 +12,11 @@ public sealed class MainViewModel : ViewModelBase
 {
     private readonly IDialogService _dialogs;
     private readonly StorageOptions _storage;
+    /// <summary>
+    /// Takip sayfasının sekme sırası.
+    /// </summary>
+    private const int WatchTab = 4;
+
     private int _selectedTab;
 
     public MainViewModel(
@@ -22,6 +27,7 @@ public sealed class MainViewModel : ViewModelBase
         MovementsViewModel movements,
         ReportViewModel report,
         AssetsViewModel assets,
+        WatchViewModel watch,
         CategoriesViewModel categories,
         RatesViewModel rates,
         DataViewModel data)
@@ -33,6 +39,7 @@ public sealed class MainViewModel : ViewModelBase
         Movements = movements;
         Report = report;
         Assets = assets;
+        Watch = watch;
         Categories = categories;
         Rates = rates;
         Data = data;
@@ -43,8 +50,12 @@ public sealed class MainViewModel : ViewModelBase
         AddIncomeCommand = new AsyncRelayCommand(() => AddAsync(MovementType.Income));
         AddTransferCommand = new AsyncRelayCommand(() => AddAsync(MovementType.Transfer));
         AddRevaluationCommand = new AsyncRelayCommand(() => AddAsync(MovementType.Revaluation));
-        RefreshRatesCommand = new AsyncRelayCommand(Rates.RefreshOnlineAsync);
-        RefreshCommand = new AsyncRelayCommand(RefreshAllAsync);
+        RefreshCommand = new AsyncRelayCommand(async () =>
+        {
+            await RefreshAllAsync();
+            if (SelectedTab == WatchTab && Watch.CheckCommand.CanExecute(null))
+                Watch.CheckCommand.Execute(null);
+        });
         AddAssetCommand = new AsyncRelayCommand(async () =>
         {
             if (await _dialogs.EditAssetAsync(null))
@@ -65,6 +76,8 @@ public sealed class MainViewModel : ViewModelBase
 
     public AssetsViewModel Assets { get; }
 
+    public WatchViewModel Watch { get; }
+
     public CategoriesViewModel Categories { get; }
 
     public RatesViewModel Rates { get; }
@@ -81,28 +94,42 @@ public sealed class MainViewModel : ViewModelBase
 
     public ICommand AddAssetCommand { get; }
 
-    public ICommand RefreshRatesCommand { get; }
-
     public ICommand RefreshCommand { get; }
 
-    public int SelectedTab { get => _selectedTab; set => SetProperty(ref _selectedTab, value); }
+    public int SelectedTab
+    {
+        get => _selectedTab;
+        set
+        {
+            if (SetProperty(ref _selectedTab, value))
+                OnTabChanged();
+        }
+    }
 
     /// <summary>
-    /// İlk açılış: günlük yedek, verileri yükleme ve isteğe bağlı kur güncellemesi.
+    /// Pencere görünmeden önce: günlük yedek ve verileri yükleme.
     /// </summary>
-    public async Task StartAsync()
+    public async Task LoadAsync()
     {
         await Data.DailyBackupAsync();
         await RefreshAllAsync();
 
         if (Dashboard.IsEmpty)
         {
-            State.Status = "Hoş geldin! Başlamak için \"+ Varlık\" ile nakit, banka, PPF, altın gibi varlıklarını ekle.";
+            State.Status = "Hoş geldin! Başlamak için \"İlk varlığı ekle\" ile nakit, banka, PPF, altın gibi varlıklarını ekle.";
             SelectedTab = 3;
         }
+    }
 
+    /// <summary>
+    /// Pencere göründükten sonra: isteğe bağlı kur güncellemesi ve hisse takibi.
+    /// </summary>
+    public async Task StartAsync()
+    {
         if (_storage.RefreshRatesOnStartup)
             await Rates.RefreshOnlineAsync();
+
+        await Watch.StartAsync(_storage.WatchRefreshMinutes);
     }
 
     /// <summary>
@@ -114,10 +141,13 @@ public sealed class MainViewModel : ViewModelBase
         await Movements.RefreshAsync();
         await Report.RefreshAsync();
         await Assets.RefreshAsync();
+        await Watch.RefreshAsync();
         await Categories.RefreshAsync();
         await Rates.RefreshAsync();
         await Data.RefreshAsync();
     }
+
+    private async void OnTabChanged() => await Watch.SetActiveAsync(SelectedTab == WatchTab);
 
     private async Task AddAsync(MovementType type)
     {

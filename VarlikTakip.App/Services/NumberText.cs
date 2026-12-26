@@ -5,15 +5,16 @@ namespace VarlikTakip.App.Services;
 
 /// <summary>
 /// Kullanıcının yazdığı tutarı okur. "1.234,56", "1234,56", "1234.56" ve "1 234" biçimlerini kabul eder.
+/// Sıfırla başlayan "0.125" binlik sayılmaz, 0,125 olarak okunur.
 /// </summary>
 public static partial class NumberText
 {
     private static readonly CultureInfo Inv = CultureInfo.InvariantCulture;
 
-    [GeneratedRegex(@"^\d{1,3}(\.\d{3})+$")]
+    [GeneratedRegex(@"^[1-9]\d{0,2}(\.\d{3})+$")]
     private static partial Regex DotThousands();
 
-    [GeneratedRegex(@"^\d{1,3}(,\d{3})+$")]
+    [GeneratedRegex(@"^[1-9]\d{0,2}(,\d{3})+$")]
     private static partial Regex CommaThousands();
 
     /// <summary>

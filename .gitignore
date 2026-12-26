@@ -372,3 +372,7 @@ Yedekler/
 *.db-shm
 *.csv
 
+
+# Yukaridaki genel kurallara takilan kaynak kod dosyalari (kisisel veri icermez)
+!VarlikTakip.Service/Backup/
+!VarlikTakip.App/Properties/PublishProfiles/Portable.pubxml

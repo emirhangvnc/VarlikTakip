@@ -9,6 +9,7 @@ using VarlikTakip.App.ViewModels;
 using VarlikTakip.App.Views;
 using VarlikTakip.Service.Configuration;
 using VarlikTakip.Service.DependencyInjection;
+using VarlikTakip.Service.Portfolio;
 
 namespace VarlikTakip.App;
 
@@ -37,8 +38,6 @@ public partial class App : Application
             args.Handled = true;
         };
 
-        Themes.DarkTitleBar.Register();
-
         try
         {
             _host = BuildHost();
@@ -51,8 +50,23 @@ public partial class App : Application
             return;
         }
 
+        var portfolio = _host.Services.GetRequiredService<IPortfolioService>();
+        var warmUp = Task.Run(() => portfolio.LoadLedgerAsync());
+
+        var main = _host.Services.GetRequiredService<MainViewModel>();
         var window = _host.Services.GetRequiredService<MainWindow>();
         MainWindow = window;
+
+        try
+        {
+            await warmUp;
+            await main.LoadAsync();
+        }
+        catch (Exception ex)
+        {
+            MessageBox.Show("Veriler okunamadı:\n\n" + ex.Message, "VarlikTakip", MessageBoxButton.OK, MessageBoxImage.Error);
+        }
+
         window.Show();
     }
 
@@ -86,6 +100,7 @@ public partial class App : Application
         builder.Services.AddSingleton<MovementsViewModel>();
         builder.Services.AddSingleton<ReportViewModel>();
         builder.Services.AddSingleton<AssetsViewModel>();
+        builder.Services.AddSingleton<WatchViewModel>();
         builder.Services.AddSingleton<CategoriesViewModel>();
         builder.Services.AddSingleton<RatesViewModel>();
         builder.Services.AddSingleton<DataViewModel>();

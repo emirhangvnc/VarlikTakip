@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.Windows;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Win32;
@@ -61,6 +62,11 @@ public interface IDialogService
     /// Açılacak dosya yolunu sorar.
     /// </summary>
     string? PickOpenFile(string filter);
+
+    /// <summary>
+    /// Bağlantıyı kullanıcının tarayıcısında açar; https dışındaki adresleri açmaz.
+    /// </summary>
+    void OpenLink(string url);
 }
 
 /// <summary>
@@ -93,13 +99,13 @@ public sealed class DialogService : IDialogService
     }
 
     public bool Confirm(string message, string title = "Onay")
-        => MessageBox.Show(Owner!, message, title, MessageBoxButton.YesNo, MessageBoxImage.Question, MessageBoxResult.No) == MessageBoxResult.Yes;
+        => new MessageWindow(title, message, "Evet", "Hayır") { Owner = Owner }.ShowDialog() == true;
 
     public void Info(string message, string title = "Bilgi")
-        => MessageBox.Show(Owner!, message, title, MessageBoxButton.OK, MessageBoxImage.Information);
+        => new MessageWindow(title, message, "Tamam") { Owner = Owner }.ShowDialog();
 
     public void Error(string message, string title = "Hata")
-        => MessageBox.Show(Owner!, message, title, MessageBoxButton.OK, MessageBoxImage.Warning);
+        => new MessageWindow(title, message, "Tamam") { Owner = Owner }.ShowDialog();
 
     public string? Prompt(string title, string label, string initial = "")
     {
@@ -117,5 +123,20 @@ public sealed class DialogService : IDialogService
     {
         var dialog = new OpenFileDialog { Filter = filter, CheckFileExists = true };
         return dialog.ShowDialog(Owner) == true ? dialog.FileName : null;
+    }
+
+    public void OpenLink(string url)
+    {
+        if (!Uri.TryCreate(url, UriKind.Absolute, out var uri) || uri.Scheme != Uri.UriSchemeHttps)
+            return;
+
+        try
+        {
+            Process.Start(new ProcessStartInfo { FileName = uri.AbsoluteUri, UseShellExecute = true })?.Dispose();
+        }
+        catch (System.ComponentModel.Win32Exception ex)
+        {
+            Error("Bağlantı açılamadı: " + ex.Message);
+        }
     }
 }
